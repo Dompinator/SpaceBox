@@ -178,7 +178,8 @@ function initSystem(randomized=false){
 }
 function frame(now){let dt=Math.min((now-last)/1000,.05);last=now;if(running){let sim=dt*Number($('speed').value);stepPhysics(sim);$('time').textContent='T + '+(simTime/DAY).toFixed(1)+' days'}for(let b of bodies){let v=meshes.get(b.id);v.group.position.copy(worldToRender(b.pos));v.mesh.rotation.y+=dt*(2*Math.PI/b.rotation)*1000;updateOrbit(b)}if(placing){/* preview follows latest pointer position */}if(selected)updateInspector();controls.update();renderer.render(scene,camera);requestAnimationFrame(frame)}
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,quality.HIGH.dpr));renderer.setSize(innerWidth,innerHeight);initSystem();
-$('loading').style.opacity='0';setTimeout(()=>$('loading').remove(),550);\n$('newuniverse').onclick=()=>{if(confirm('Start a completely new universe? All current bodies and simulation time will be cleared.')){initSystem(true);toast('A new star system has been created.')}};
+$('loading').style.opacity='0';setTimeout(()=>$('loading').remove(),550);
+$('newuniverse').onclick=()=>{if(confirm('Start a completely new universe? All current bodies and simulation time will be cleared.')){initSystem(true);toast('A new star system has been created.')}};
 $('addbutton').onclick=()=>$('addpanel').classList.toggle('open');$('types').querySelectorAll('button').forEach(b=>b.onclick=()=>arm(b.dataset.kind));
 $('placement').querySelectorAll('button').forEach(b=>b.onclick=()=>{placeMode=b.dataset.mode;$('placement').querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b))});
 $('play').onclick=()=>{running=!running;$('play').textContent=running?'Ⅱ Pause':'▶ Run';$('play').classList.toggle('active',running)};
