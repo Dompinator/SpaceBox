@@ -156,11 +156,26 @@ function updateOrbit(b){let line=orbitLines.get(b.id);if(!showOrbits||b.kind==='
 function updateQuality(){let q=quality[$('quality').value];renderer.setPixelRatio(Math.min(devicePixelRatio||1,q.dpr));renderer.setSize(innerWidth,innerHeight,false);for(let b of bodies){let v=meshes.get(b.id);v.mesh.geometry.dispose();v.mesh.geometry=new THREE.SphereGeometry(v.visualRadius,q.seg,Math.max(12,q.seg/2))} }
 function makeStars(count){let p=new Float32Array(count*3),c=new Float32Array(count*3);for(let i=0;i<count;i++){let rr=rand(400,1800),a=rand(0,Math.PI*2),z=rand(-1,1),q=Math.sqrt(1-z*z);p.set([rr*q*Math.cos(a),rr*z,rr*q*Math.sin(a)],i*3);let t=rand(.5,1);c.set([t*.78,t*.86,t],i*3)}let geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(p,3));geo.setAttribute('color',new THREE.BufferAttribute(c,3));let pts=new THREE.Points(geo,new THREE.PointsMaterial({size:1.25,sizeAttenuation:true,vertexColors:true,transparent:true,opacity:.9}));scene.add(pts);return pts}
 let starfield=makeStars(quality.HIGH.stars);
-function initSystem(){let sun=body('Sol','star',MS,RS,[0,0,0],[0,0,0],'gas');sun.rotation=25.4*86400;addBody(sun);sunLight.position.set(0,0,0);
-let earth=body('Earth','medium',ME,RE,[AU,0,0],[0,0,29780],'earth');earth.rotation=23.93*3600;addBody(earth);
-let mars=body('Mars','small',6.417e23,3.3895e6,[1.524*AU,0,0],[0,0,24130],'rock');addBody(mars);
-let j=body('Jupiter','gas',1.898e27,6.9911e7,[5.2*AU,0,0],[0,0,13070],'gas');addBody(j);
-controls.target.set(0,0,0);camera.position.set(0,38,78);controls.update()}
+function clearUniverse(){for(let b of [...bodies])removeBodyFromWorld(b);selected=null;selectBody(null);simTime=0;$('time').textContent='T + 0 days';running=false;$('play').textContent='▶ Run';$('play').classList.remove('active');cancelPlace()}
+function initSystem(randomized=false){
+ clearUniverse();
+ let starMass=randomized?rand(.55,1.65)*MS:MS,starRadius=RS*Math.pow(starMass/MS,.8),starName=randomized?pick(['Aurelia','Helion','Vesper','Solara','Astraeus','Nyx','Caelum']):'Sol';
+ let sun=body(starName,'star',starMass,starRadius,[0,0,0],[0,0,0],'gas');sun.rotation=rand(12,40)*86400;addBody(sun);sunLight.position.set(0,0,0);
+ if(!randomized){
+  let earth=body('Earth','medium',ME,RE,[AU,0,0],[0,0,29780],'earth');earth.rotation=23.93*3600;addBody(earth);
+  let mars=body('Mars','small',6.417e23,3.3895e6,[1.524*AU,0,0],[0,0,24130],'rock');addBody(mars);
+  let j=body('Jupiter','gas',1.898e27,6.9911e7,[5.2*AU,0,0],[0,0,13070],'gas');addBody(j);
+ }else{
+  let count=Math.floor(rand(4,8)),names=['Aster','Borealis','Cinder','Dione','Erebus','Fiora','Gaia','Hesper','Ilyon','Juno'];
+  for(let i=0;i<count;i++){
+   let orbitAU=.42*Math.pow(1.72,i)*rand(.91,1.09),kind=i>2&&Math.random()<.58?'gas':(Math.random()<.25?'small':'medium');
+   let p=randomBody(kind),angle=rand(0,Math.PI*2),inc=rand(-.045,.045),r=orbitAU*AU;
+   p.name=names[i]+'-'+Math.floor(rand(10,99));p.pos=[r*Math.cos(angle),r*Math.sin(inc),r*Math.sin(angle)];
+   let speed=Math.sqrt(G*(starMass+p.mass)/r);p.vel=[-Math.sin(angle)*speed,rand(-90,90),Math.cos(angle)*speed];addBody(p);
+  }
+ }
+ controls.target.set(0,0,0);camera.position.set(0,42,90);controls.update();
+}
 function frame(now){let dt=Math.min((now-last)/1000,.05);last=now;if(running){let sim=dt*Number($('speed').value);stepPhysics(sim);$('time').textContent='T + '+(simTime/DAY).toFixed(1)+' days'}for(let b of bodies){let v=meshes.get(b.id);v.group.position.copy(worldToRender(b.pos));v.mesh.rotation.y+=dt*(2*Math.PI/b.rotation)*1000;updateOrbit(b)}if(placing){/* preview follows latest pointer position */}if(selected)updateInspector();controls.update();renderer.render(scene,camera);requestAnimationFrame(frame)}
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,quality.HIGH.dpr));renderer.setSize(innerWidth,innerHeight);initSystem();
 $('loading').style.opacity='0';setTimeout(()=>$('loading').remove(),550);\n$('newuniverse').onclick=()=>{if(confirm('Start a completely new universe? All current bodies and simulation time will be cleared.')){initSystem(true);toast('A new star system has been created.')}};
