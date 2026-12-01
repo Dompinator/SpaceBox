@@ -1,210 +1,73 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SpaceBox — Planetary Sandbox</title>
-<meta name="description" content="A 3D planetary sandbox. Create worlds, place them in space and simulate gravity.">
-<style>
-:root{color-scheme:dark;--panel:rgba(8,13,25,.88);--line:rgba(132,165,216,.2);--muted:#91a5c4;--blue:#79b8ff}
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#02040b;color:#e8f1ff;font:13px Inter,ui-sans-serif,system-ui,Segoe UI,sans-serif}
-#view{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
-#brand{position:fixed;top:20px;left:24px;pointer-events:none;letter-spacing:.28em;font-weight:800;font-size:15px;color:#dceaff;text-shadow:0 0 22px #559bff88}
-#brand span{display:block;font-size:9px;letter-spacing:.22em;color:#7890b4;margin-top:4px;font-weight:500}
-.panel{background:var(--panel);border:1px solid var(--line);box-shadow:0 12px 50px #0008;backdrop-filter:blur(18px);border-radius:13px}
-#topbar{position:fixed;top:16px;right:18px;display:flex;align-items:center;gap:8px;padding:8px}
-button,select,input{font:inherit;color:inherit}button,select{background:#121d31;border:1px solid #2a3d5d;border-radius:8px;padding:8px 11px}button{cursor:pointer;transition:.15s}button:hover{border-color:#75aef5;background:#1a2c48}button.primary{background:#285b9c;border-color:#528dd5}button.active{background:#244a78;border-color:#76b8ff}button:disabled{opacity:.4;cursor:not-allowed}
-select{max-width:145px}label{color:var(--muted);display:flex;align-items:center;gap:7px}
-#bottom{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:9px;max-width:calc(100vw - 24px);white-space:nowrap}
-.sep{height:25px;width:1px;background:var(--line);margin:0 3px}
-#addpanel{position:fixed;bottom:83px;left:50%;transform:translateX(-50%);width:min(490px,calc(100vw - 24px));padding:16px;display:none}
-#addpanel.open{display:block}.paneltitle{font-weight:750;letter-spacing:.15em;font-size:10px;color:#91b8e9;margin-bottom:12px}
-#types{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
-.typebtn{padding:12px 7px;text-align:left;min-width:0}.typebtn b{display:block;font-size:12px}.typebtn small{display:block;color:#9bb0ce;font-size:10px;margin-top:4px}
-#addfoot{display:flex;justify-content:space-between;align-items:center;gap:12px;color:var(--muted);font-size:11px}
-#placement{display:flex;gap:5px}#placement button{padding:6px 12px}
-#inspector{position:fixed;right:16px;top:78px;bottom:78px;width:300px;max-width:calc(100vw - 28px);padding:16px;overflow:auto;transform:translateX(calc(100% + 24px));transition:transform .22s}
-#inspector.open{transform:none}#inspector header{display:flex;justify-content:space-between;align-items:start;gap:8px}#objname{font-size:19px;font-weight:750}#objtype{color:var(--muted);font-size:11px;margin-top:3px}
-#stats{margin-top:16px}.stat{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #ffffff0d}.stat span:first-child{color:var(--muted)}.stat span:last-child{text-align:right;font-variant-numeric:tabular-nums;max-width:60%;overflow-wrap:anywhere}
-#inspector h3{font-size:10px;letter-spacing:.16em;color:#91b8e9;margin:18px 0 7px}
-#inspector input[type=number]{width:100%;background:#0b1424;border:1px solid #2a3d5d;border-radius:6px;padding:7px}
-.editrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:13px}
-#hint{position:fixed;left:20px;bottom:22px;color:#9aacc8;font-size:11px;text-shadow:0 2px 6px #000;pointer-events:none}
-#toast{position:fixed;top:70px;left:50%;transform:translateX(-50%);padding:9px 14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}#toast.show{opacity:1}
-#loading{position:fixed;inset:0;display:grid;place-items:center;background:#02040b;z-index:10;transition:opacity .5s}.loadbox{text-align:center;letter-spacing:.2em;color:#b9d8ff}.loadbox small{display:block;color:#7389a9;letter-spacing:.08em;margin-top:12px}
-#crosshair{position:fixed;left:50%;top:50%;width:18px;height:18px;transform:translate(-50%,-50%);pointer-events:none;opacity:0}#crosshair:before,#crosshair:after{content:"";position:absolute;background:#b8d9ff}#crosshair:before{left:8px;top:0;width:1px;height:18px}#crosshair:after{left:0;top:8px;width:18px;height:1px}
-#help{position:fixed;left:18px;top:75px;max-width:230px;padding:11px 13px;color:#9fb2ce;font-size:11px;line-height:1.6}
-@media(max-width:700px){#topbar{top:10px;right:8px}#brand{top:15px;left:12px;font-size:12px}#help{display:none}#bottom{bottom:8px;gap:5px;padding:6px}#bottom button,#bottom select{padding:7px;font-size:11px}#hint{display:none}#inspector{top:65px;bottom:68px;right:8px;width:280px}#types{grid-template-columns:1fr}#addpanel{bottom:66px}}
-</style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PLANETARY</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='5' fill='%2358d0ff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./css/styles.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three/three.webgpu.js",
+      "three/tsl": "./vendor/three/three.tsl.js",
+      "three/addons/OrbitControls.js": "./vendor/three/addons/OrbitControls.js"
+    }
+  }
+  </script>
+  <script type="module" src="./src/main.js"></script>
 </head>
 <body>
-<canvas id="view"></canvas>
-<div id="brand">SPACEBOX<span>PLANETARY SANDBOX</span></div>
-<div id="topbar" class="panel"><button id="newuniverse" class="primary">✦ New Universe</button><button id="focusall">◎ Focus system</button><button id="toggleorbits" class="active">Orbits</button><button id="togglelabels" class="active">Labels</button></div>
-<div id="help" class="panel">DRAG to rotate · SCROLL to zoom · RIGHT-CLICK a planet to inspect<br>Choose Add, select a body, then click in space to preview and place it.</div>
-<div id="addpanel" class="panel">
- <div class="paneltitle">CREATE CELESTIAL BODY</div>
- <div id="types">
-  <button class="typebtn" data-kind="small"><b>◌ Small planet</b><small>Moon to Mars sized</small></button>
-  <button class="typebtn" data-kind="medium"><b>◉ Rocky planet</b><small>Earth-sized worlds</small></button>
-  <button class="typebtn" data-kind="gas"><b>◉ Gas giant</b><small>Jupiter-sized worlds</small></button>
- </div>
- <div id="addfoot"><div id="placehint">Choose a body type to begin placement.</div><div id="placement"><button class="active" data-mode="orbit">Orbit</button><button data-mode="still">Still</button></div></div>
-</div>
-<aside id="inspector" class="panel">
- <header><div><div id="objname">Earth</div><div id="objtype">Rocky planet</div></div><button id="closeins">✕</button></header>
- <div id="stats"></div>
- <h3>EDIT BODY</h3>
- <div class="editrow"><label>Mass (Earths)</label><input id="editmass" type="number" min=".001" step=".1"></div>
- <div class="editrow"><label>Radius (Earths)</label><input id="editradius" type="number" min=".01" step=".1"></div>
- <div class="editrow"><label>Velocity X (km/s)</label><input id="editvx" type="number" step=".1"></div>
- <div class="editrow"><label>Velocity Z (km/s)</label><input id="editvz" type="number" step=".1"></div>
- <div class="actions"><button id="applyedit" class="primary">Apply changes</button><button id="focusbody">Focus</button><button id="deletebody">Delete</button></div>
-</aside>
-<div id="bottom" class="panel">
- <button id="addbutton" class="primary">＋ Add</button><button id="tools" disabled title="More tools are in development">Tools</button>
- <span class="sep"></span><button id="play" class="primary">▶ Run</button><button id="step">+ 1 day</button>
- <label>Speed <select id="speed"><option value="3600">1 hour/s</option><option value="86400" selected>1 day/s</option><option value="604800">1 week/s</option><option value="2592000">30 days/s</option></select></label>
- <span class="sep"></span><label>Graphics <select id="quality"><option>ULTRA</option><option selected>HIGH</option><option>MEDIUM</option><option>LOW</option></select></label>
- <span id="time">T + 0 days</span>
-</div>
-<div id="hint">SPACEBOX · N-BODY GRAVITY</div><div id="toast" class="panel"></div><div id="crosshair"></div>
-<div id="loading"><div class="loadbox">SPACEBOX<small>BUILDING YOUR UNIVERSE…</small></div></div>
-<script type="module">
-import * as THREE from 'three';
-import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-const $=id=>document.getElementById(id);
-const G=6.67430e-11, AU=1.495978707e11, ME=5.9722e24, RE=6.371e6, MS=1.98847e30, RS=6.957e8;
-const SCALE=22/AU, DAY=86400;
-const quality={ULTRA:{dpr:2,seg:96,stars:18000},HIGH:{dpr:1.6,seg:72,stars:10000},MEDIUM:{dpr:1.2,seg:48,stars:5000},LOW:{dpr:1,seg:24,stars:1800}};
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x02040b);
-const camera=new THREE.PerspectiveCamera(52,innerWidth/innerHeight,.01,2e8);camera.position.set(0,34,72);
-const renderer=new THREE.WebGLRenderer({canvas:$('view'),antialias:true,powerPreference:'high-performance'});
-renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
-const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.055;controls.minDistance=2;controls.maxDistance=1800;
-scene.add(new THREE.AmbientLight(0x8298bd,.32));
-const sunLight=new THREE.PointLight(0xffe6c1,2600,0,1.35);scene.add(sunLight);
-const starGlow=new THREE.PointLight(0xffa94e,25,90,1.5);scene.add(starGlow);
-const raycaster=new THREE.Raycaster(),mouse=new THREE.Vector2(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0),hit=new THREE.Vector3();
-const bodies=[],meshes=new Map(),labels=new Map(),orbitLines=new Map();let selected=null,placing=null,placeMode='orbit',preview=null,running=false,simTime=0,showOrbits=true,showLabels=true,last=performance.now(),lastTrail=0;
-function rand(a,b){return a+Math.random()*(b-a)}function pick(a){return a[Math.floor(Math.random()*a.length)]}
-function texFor(kind,seed){let c=document.createElement('canvas');c.width=1024;c.height=512;let x=c.getContext('2d');let rnd=seed||123;function noise(){rnd=(rnd*1664525+1013904223)>>>0;return rnd/4294967296}
-let base=kind==='gas'?['#b98b65','#e6d0a4','#846044','#d8c49b']:kind==='ice'?['#a9c8da','#e4edf2','#648ca9']:kind==='earth'?['#174f91','#2e7846','#8c9a69','#d2c49a']:['#765b48','#b49a7b','#4c5059','#a58a69'];
-x.fillStyle=base[0];x.fillRect(0,0,1024,512);
-if(kind==='gas'){for(let y=0;y<512;y+=rand(5,22)){x.globalAlpha=rand(.25,.85);x.fillStyle=pick(base);x.fillRect(0,y,1024,rand(3,17));if(noise()>.75){x.fillStyle='#f2e7d0';x.fillRect(rand(0,900),y,rand(40,150),rand(2,7))}}}
-else{for(let i=0;i<1800;i++){x.globalAlpha=rand(.12,.6);x.fillStyle=pick(base);let w=rand(2,90),h=rand(2,30);x.beginPath();x.ellipse(rand(0,1024),rand(0,512),w,h,rand(0,3),0,Math.PI*2);x.fill()}}
-x.globalAlpha=1;let im=x.createImageData(1024,512);for(let i=0;i<im.data.length;i+=4){let n=(noise()-.5)*24;im.data[i]=Math.max(0,im.data[i]+n);im.data[i+1]=Math.max(0,im.data[i+1]+n);im.data[i+2]=Math.max(0,im.data[i+2]+n);im.data[i+3]=255}x.putImageData(im,0,0);
-let t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t}
-function makeBody(o){let group=new THREE.Group();let visualRadius=o.kind==='star'?3.25:Math.max(.16,Math.pow(o.radius/RE,.72)*.48);let geo=new THREE.SphereGeometry(visualRadius,quality[$('quality').value].seg,Math.max(12,quality[$('quality').value].seg/2));
-let mat=o.kind==='star'?new THREE.MeshBasicMaterial({map:texFor('gas',o.seed)}):new THREE.MeshStandardMaterial({map:texFor(o.kind==='gas'?'gas':o.style==='ice'?'ice':o.style==='earth'?'earth':'rock',o.seed),roughness:o.kind==='gas'?.82:.94,metalness:.02});
-let mesh=new THREE.Mesh(geo,mat);mesh.userData.body=o;group.add(mesh);
-if(o.kind==='star'){let glow=new THREE.Mesh(new THREE.SphereGeometry(visualRadius*1.16,48,32),new THREE.MeshBasicMaterial({color:0xffa94e,transparent:true,opacity:.12,side:THREE.BackSide}));group.add(glow)}
-else{let atmo=new THREE.Mesh(new THREE.SphereGeometry(visualRadius*1.045,48,32),new THREE.MeshBasicMaterial({color:o.kind==='gas'?0xc5d7ed:0x63aaff,transparent:true,opacity:o.kind==='gas'?.12:.09,side:THREE.BackSide}));group.add(atmo)}
-scene.add(group);meshes.set(o.id,{group,mesh,visualRadius});o.visualRadius=visualRadius;
-let line=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:o.kind==='star'?0xffd18a:0x5c9bdf,transparent:true,opacity:.28}));scene.add(line);orbitLines.set(o.id,line);
-let div=document.createElement('div');div.textContent=o.name;div.style.cssText='color:#c8dfff;font:11px system-ui;text-shadow:0 2px 5px #000,0 0 8px #000;white-space:nowrap';let label=new (THREE.CSS2DObject||class{})(div);labels.set(o.id,div);
-}
-function addBody(o){bodies.push(o);makeBody(o);computeAcceleration()}
-function body(name,kind,mass,radius,pos,vel,style){return{id:crypto.randomUUID(),name,kind,mass,radius,pos:pos.slice(),vel:vel.slice(),acc:[0,0,0],spin:rand(0,6.28),rotation:rand(8,50)*3600,style:style||'rock',seed:Math.floor(rand(1,1e9)),trail:[]}}
-function computeAcceleration(){for(let b of bodies)b.acc=[0,0,0];for(let i=0;i<bodies.length;i++)for(let j=i+1;j<bodies.length;j++){let a=bodies[i],b=bodies[j],dx=b.pos[0]-a.pos[0],dy=b.pos[1]-a.pos[1],dz=b.pos[2]-a.pos[2],r2=Math.max(dx*dx+dy*dy+dz*dz,1e12),inv=1/(r2*Math.sqrt(r2));let f=G*inv;a.acc[0]+=dx*f*b.mass;a.acc[1]+=dy*f*b.mass;a.acc[2]+=dz*f*b.mass;b.acc[0]-=dx*f*a.mass;b.acc[1]-=dy*f*a.mass;b.acc[2]-=dz*f*a.mass}}
-function disposeBody(b){let v=meshes.get(b.id);if(v){scene.remove(v.group);v.mesh.geometry.dispose();if(v.mesh.material.map)v.mesh.material.map.dispose();v.mesh.material.dispose();meshes.delete(b.id)}let line=orbitLines.get(b.id);if(line){scene.remove(line);line.geometry.dispose();line.material.dispose();orbitLines.delete(b.id)}labels.delete(b.id)}
-function removeBodyFromWorld(b){let i=bodies.indexOf(b);if(i>=0)bodies.splice(i,1);disposeBody(b);if(selected===b)selectBody(null)}
-function resolveCollisions(previous){
- let changed=false;
- for(let i=0;i<bodies.length;i++)for(let j=i+1;j<bodies.length;j++){
-  let a=bodies[i],b=bodies[j],touch=a.radius+b.radius;
-  const pa=previous.get(a.id)||a.pos,pb=previous.get(b.id)||b.pos;
-  const r0=pb.map((v,k)=>v-pa[k]),da=a.pos.map((v,k)=>v-pa[k]),db=b.pos.map((v,k)=>v-pb[k]),dr=db.map((v,k)=>v-da[k]);
-  const dr2=dr.reduce((q,v)=>q+v*v,0),t=dr2>0?THREE.MathUtils.clamp(-r0.reduce((q,v,k)=>q+v*dr[k],0)/dr2,0,1):0;
-  const closest=r0.map((v,k)=>v+dr[k]*t),cd=Math.hypot(...closest),endSep=Math.hypot(...b.pos.map((v,k)=>v-a.pos[k]));
-  if(endSep>=touch&&cd>=touch)continue;
-  // Rewind to the closest point of the swept relative path so fast bodies cannot tunnel through.
-  if(endSep>=touch&&cd<touch){for(let k=0;k<3;k++){a.pos[k]=pa[k]+da[k]*t;b.pos[k]=pb[k]+db[k]*t}}
-  let delta=b.pos.map((v,k)=>v-a.pos[k]),d=Math.hypot(...delta);
-  if(d<1e-9){delta=closest.map(v=>v/(cd||1));d=1}
-  let n=delta.map(v=>v/d),rv=b.vel.map((v,k)=>v-a.vel[k]),closing=rv.reduce((q,v,k)=>q+v*n[k],0);
-  let escape=Math.sqrt(2*G*(a.mass+b.mass)/touch);
-  // Low-energy impacts accrete; high-energy contacts bounce with momentum-conserving impulse.
-  if(Math.abs(closing)<escape*1.35){
-   let total=a.mass+b.mass,oldMass=a.mass;
-   for(let k=0;k<3;k++){a.pos[k]=(a.pos[k]*oldMass+b.pos[k]*b.mass)/total;a.vel[k]=(a.vel[k]*oldMass+b.vel[k]*b.mass)/total}
-   a.mass=total;a.radius=Math.cbrt(a.radius**3+b.radius**3);a.name=a.kind==='star'?a.name:(a.name+' + '+b.name).slice(0,28);
-   a.kind=a.kind==='star'?'star':(a.kind==='gas'||b.kind==='gas'?'gas':'medium');
-   let v=meshes.get(a.id),vr=a.kind==='star'?3.25:Math.max(.16,Math.pow(a.radius/RE,.72)*.48);v.visualRadius=vr;v.mesh.geometry.dispose();v.mesh.geometry=new THREE.SphereGeometry(vr,quality[$('quality').value].seg,Math.max(12,quality[$('quality').value].seg/2));
-   removeBodyFromWorld(b);j--;toast('Impact: bodies merged. Total mass and linear momentum conserved.');
-  }else{
-   let invA=1/a.mass,invB=1/b.mass,overlap=Math.max(0,touch-d)+1;
-   for(let k=0;k<3;k++){a.pos[k]-=n[k]*overlap*invA/(invA+invB);b.pos[k]+=n[k]*overlap*invB/(invA+invB)}
-   if(closing<0){let impulse=-(1+.12)*closing/(invA+invB);for(let k=0;k<3;k++){a.vel[k]-=impulse*invA*n[k];b.vel[k]+=impulse*invB*n[k]}}
-   toast('High-energy contact: bodies deflected.');
-  }
-  changed=true;
- }
- if(changed)computeAcceleration();
-}
-function stepPhysics(dt){if(!bodies.length)return;let n=Math.max(1,Math.ceil(dt/1800)),h=dt/n;for(let s=0;s<n;s++){let previous=new Map(bodies.map(b=>[b.id,b.pos.slice()]));for(let b of bodies){for(let k=0;k<3;k++){b.vel[k]+=.5*b.acc[k]*h;b.pos[k]+=b.vel[k]*h}}resolveCollisions(previous);computeAcceleration();for(let b of bodies)for(let k=0;k<3;k++)b.vel[k]+=.5*b.acc[k]*h;simTime+=h}if(performance.now()-lastTrail>500){for(let b of bodies){b.trail.push(b.pos.slice());if(b.trail.length>260)b.trail.shift()}lastTrail=performance.now()}}
-function dist(a,b){return Math.hypot(a.pos[0]-b.pos[0],a.pos[1]-b.pos[1],a.pos[2]-b.pos[2])}
-function primaryFor(p){let best=null,score=0;for(let b of bodies){if(b.mass<=p.mass)continue;let d=dist({pos:p},b);let q=b.mass/(d*d);if(q>score){score=q;best=b}}return best}
-function orbitalVelocity(p,primary,ecc){let r=p.pos.map((v,i)=>v-primary.pos[i]),d=Math.hypot(...r),mu=G*(p.mass+primary.mass);let t=[-r[2],0,r[0]],tl=Math.hypot(...t);if(tl<1e-6)return null;let speed=Math.sqrt(mu*(1+ecc)/d);return primary.vel.map((v,i)=>v+t[i]/tl*speed)}
-function randomBody(kind){let r,m,rho,style='rock';if(kind==='small'){r=rand(.16,.55)*RE;rho=rand(2800,5400);style=rho<3600?'ice':'rock'}else if(kind==='medium'){r=rand(.8,1.3)*RE;rho=rand(4200,5900);style=pick(['earth','rock','ice'])}else{r=rand(5,11)*RE;rho=rand(650,1500);style='gas'}m=4*Math.PI/3*r*r*r*rho;return body(['Aster','Nivara','Kairo','Velora','Thalos','Orin','Mira','Cyran'][Math.floor(rand(0,8))]+'-'+Math.floor(rand(10,999)),kind,m,r,[0,0,0],[0,0,0],style)}
-function worldToRender(p){return new THREE.Vector3(p[0]*SCALE,p[1]*SCALE,p[2]*SCALE)}
-function renderToWorld(v){return[v.x/SCALE,v.y/SCALE,v.z/SCALE]}
-function getPlacement(e){let rect=renderer.domElement.getBoundingClientRect();mouse.x=((e.clientX-rect.left)/rect.width)*2-1;mouse.y=-((e.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(mouse,camera);return raycaster.ray.intersectPlane(plane,hit)?hit.clone():null}
-function updatePreview(pos){if(!placing||!preview)return;preview.position.copy(pos);preview.visible=true}
-function arm(kind){placing=randomBody(kind);$('placehint').textContent='Click in space to place '+placing.name+'.';$('crosshair').style.opacity='1';if(preview)scene.remove(preview);let g=new THREE.SphereGeometry(.48,32,24);preview=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0x75baff,wireframe:true,transparent:true,opacity:.7}));scene.add(preview);$('addpanel').classList.add('open')}
-function cancelPlace(){placing=null;if(preview){scene.remove(preview);preview=null}$('crosshair').style.opacity='0';$('placehint').textContent='Choose a body type to begin placement.'}
-function placeAt(pos){if(!placing)return;let b=placing;b.pos=renderToWorld(pos);let nearest=primaryFor(b);if(placeMode==='orbit'){if(!nearest){toast('No larger body found nearby. Choose Still or place closer to a planet/star.');return}let d=dist({pos:b.pos},nearest);if(d<nearest.radius+b.radius*1.1){toast('That position is too close to the selected primary.');return}let v=orbitalVelocity(b,nearest,.02);if(!v){toast('Could not calculate a stable orbital plane here.');return}b.vel=v}else b.vel=[0,0,0];addBody(b);selectBody(b);toast(placeMode==='orbit'?'Placed with an initial gravitational orbit velocity.':'Placed at rest (zero initial velocity).');cancelPlace()}
-function toast(s){$('toast').textContent=s;$('toast').classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').classList.remove('show'),2800)}
-function selectBody(b){selected=b;if(!b){$('inspector').classList.remove('open');return}$('inspector').classList.add('open');$('objname').textContent=b.name;$('objtype').textContent=b.kind==='star'?'Star':b.kind==='gas'?'Gas giant':b.style==='ice'?'Icy rocky planet':b.style==='earth'?'Terrestrial planet':'Rocky planet';$('editmass').value=(b.mass/ME).toPrecision(4);$('editradius').value=(b.radius/RE).toPrecision(4);$('editvx').value=(b.vel[0]/1000).toFixed(3);$('editvz').value=(b.vel[2]/1000).toFixed(3);updateInspector()}
-function updateInspector(){if(!selected||!bodies.includes(selected))return;let b=selected,spd=Math.hypot(...b.vel)/1000,rho=b.mass/(4*Math.PI*b.radius**3/3);let rows=[['Mass',(b.mass/ME).toFixed(3)+' Earths'],['Radius',(b.radius/1000).toLocaleString(undefined,{maximumFractionDigits:0})+' km'],['Mean density',rho.toFixed(0)+' kg/m³'],['Speed',spd.toFixed(3)+' km/s'],['Position',b.pos.map(v=>(v/AU).toFixed(3)).join(', ')+' AU'],['Velocity',b.vel.map(v=>(v/1000).toFixed(2)).join(', ')+' km/s'],['Rotation',(b.rotation/3600).toFixed(1)+' h']];$('stats').innerHTML=rows.map(r=>'<div class="stat"><span>'+r[0]+'</span><span>'+r[1]+'</span></div>').join('')}
-function focusBody(b){let p=worldToRender(b.pos),offset=camera.position.clone().sub(controls.target);if(offset.length()<.1)offset.set(0,10,24);controls.target.copy(p);camera.position.copy(p.clone().add(offset));controls.update()}
-function deleteBody(b){removeBodyFromWorld(b);computeAcceleration()}
-function updateOrbit(b){let line=orbitLines.get(b.id);if(!showOrbits||b.kind==='star'){line.visible=false;return}let parent=primaryFor(b);if(!parent){line.visible=false;return}let r=b.pos.map((v,i)=>v-parent.pos[i]),d=Math.hypot(...r),v=b.vel.map((x,i)=>x-parent.vel[i]);let h=[r[1]*v[2]-r[2]*v[1],r[2]*v[0]-r[0]*v[2],r[0]*v[1]-r[1]*v[0]],hn=Math.hypot(...h);if(!hn)return;let normal=h.map(x=>x/hn),u=r.map(x=>x/d),w=[normal[1]*u[2]-normal[2]*u[1],normal[2]*u[0]-normal[0]*u[2],normal[0]*u[1]-normal[1]*u[0]];let pts=[];for(let i=0;i<=180;i++){let a=i/180*Math.PI*2;let q=parent.pos.map((x,k)=>x+d*(u[k]*Math.cos(a)+w[k]*Math.sin(a)));pts.push(worldToRender(q))}line.geometry.dispose();line.geometry=new THREE.BufferGeometry().setFromPoints(pts);line.visible=true}
-function updateQuality(){let q=quality[$('quality').value];renderer.setPixelRatio(Math.min(devicePixelRatio||1,q.dpr));renderer.setSize(innerWidth,innerHeight,false);for(let b of bodies){let v=meshes.get(b.id);v.mesh.geometry.dispose();v.mesh.geometry=new THREE.SphereGeometry(v.visualRadius,q.seg,Math.max(12,q.seg/2))} }
-function makeStars(count){let p=new Float32Array(count*3),c=new Float32Array(count*3);for(let i=0;i<count;i++){let rr=rand(400,1800),a=rand(0,Math.PI*2),z=rand(-1,1),q=Math.sqrt(1-z*z);p.set([rr*q*Math.cos(a),rr*z,rr*q*Math.sin(a)],i*3);let t=rand(.5,1);c.set([t*.78,t*.86,t],i*3)}let geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(p,3));geo.setAttribute('color',new THREE.BufferAttribute(c,3));let pts=new THREE.Points(geo,new THREE.PointsMaterial({size:1.25,sizeAttenuation:true,vertexColors:true,transparent:true,opacity:.9}));scene.add(pts);return pts}
-let starfield=makeStars(quality.HIGH.stars);
-function clearUniverse(){for(let b of [...bodies])removeBodyFromWorld(b);selected=null;selectBody(null);simTime=0;$('time').textContent='T + 0 days';running=false;$('play').textContent='▶ Run';$('play').classList.remove('active');cancelPlace()}
-function initSystem(randomized=false){
- clearUniverse();
- let starMass=randomized?rand(.55,1.65)*MS:MS,starRadius=RS*Math.pow(starMass/MS,.8),starName=randomized?pick(['Aurelia','Helion','Vesper','Solara','Astraeus','Nyx','Caelum']):'Sol';
- let sun=body(starName,'star',starMass,starRadius,[0,0,0],[0,0,0],'gas');sun.rotation=rand(12,40)*86400;addBody(sun);sunLight.position.set(0,0,0);
- if(!randomized){
-  let earth=body('Earth','medium',ME,RE,[AU,0,0],[0,0,29780],'earth');earth.rotation=23.93*3600;addBody(earth);
-  let mars=body('Mars','small',6.417e23,3.3895e6,[1.524*AU,0,0],[0,0,24130],'rock');addBody(mars);
-  let j=body('Jupiter','gas',1.898e27,6.9911e7,[5.2*AU,0,0],[0,0,13070],'gas');addBody(j);
- }else{
-  let count=Math.floor(rand(4,8)),names=['Aster','Borealis','Cinder','Dione','Erebus','Fiora','Gaia','Hesper','Ilyon','Juno'];
-  for(let i=0;i<count;i++){
-   let orbitAU=.42*Math.pow(1.72,i)*rand(.91,1.09),kind=i>2&&Math.random()<.58?'gas':(Math.random()<.25?'small':'medium');
-   let p=randomBody(kind),angle=rand(0,Math.PI*2),inc=rand(-.045,.045),r=orbitAU*AU;
-   p.name=names[i]+'-'+Math.floor(rand(10,99));p.pos=[r*Math.cos(angle),r*Math.sin(inc),r*Math.sin(angle)];
-   let speed=Math.sqrt(G*(starMass+p.mass)/r);p.vel=[-Math.sin(angle)*speed,rand(-90,90),Math.cos(angle)*speed];addBody(p);
-  }
- }
- controls.target.set(0,0,0);camera.position.set(0,42,90);controls.update();
-}
-function frame(now){let dt=Math.min((now-last)/1000,.05);last=now;if(running){let sim=dt*Number($('speed').value);stepPhysics(sim);$('time').textContent='T + '+(simTime/DAY).toFixed(1)+' days'}for(let b of bodies){let v=meshes.get(b.id);v.group.position.copy(worldToRender(b.pos));v.mesh.rotation.y+=dt*(2*Math.PI/b.rotation)*1000;updateOrbit(b)}if(placing){/* preview follows latest pointer position */}if(selected)updateInspector();controls.update();renderer.render(scene,camera);requestAnimationFrame(frame)}
-renderer.setPixelRatio(Math.min(devicePixelRatio||1,quality.HIGH.dpr));renderer.setSize(innerWidth,innerHeight);initSystem();
-$('loading').style.opacity='0';setTimeout(()=>$('loading').remove(),550);
-$('newuniverse').onclick=()=>{if(confirm('Start a completely new universe? All current bodies and simulation time will be cleared.')){initSystem(true);toast('A new star system has been created.')}};
-$('addbutton').onclick=()=>$('addpanel').classList.toggle('open');$('types').querySelectorAll('button').forEach(b=>b.onclick=()=>arm(b.dataset.kind));
-$('placement').querySelectorAll('button').forEach(b=>b.onclick=()=>{placeMode=b.dataset.mode;$('placement').querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b))});
-$('play').onclick=()=>{running=!running;$('play').textContent=running?'Ⅱ Pause':'▶ Run';$('play').classList.toggle('active',running)};
-$('step').onclick=()=>{if(!running){stepPhysics(DAY);$('time').textContent='T + '+(simTime/DAY).toFixed(1)+' days'}};
-$('speed').onchange=()=>{};$('quality').onchange=()=>{updateQuality();toast('Graphics quality: '+$('quality').value)};
-$('toggleorbits').onclick=()=>{showOrbits=!showOrbits;$('toggleorbits').classList.toggle('active',showOrbits);if(!showOrbits)for(let l of orbitLines.values())l.visible=false};
-$('togglelabels').onclick=()=>{$('togglelabels').classList.toggle('active');showLabels=!showLabels};
-$('focusall').onclick=()=>{controls.target.set(0,0,0);camera.position.set(0,42,90)};
-$('closeins').onclick=()=>selectBody(null);$('focusbody').onclick=()=>selected&&focusBody(selected);$('deletebody').onclick=()=>selected&&deleteBody(selected);
-$('applyedit').onclick=()=>{if(!selected)return;let m=Number($('editmass').value),r=Number($('editradius').value);if(!(m>0&&r>0)){toast('Mass and radius must be positive.');return}selected.mass=m*ME;selected.radius=r*RE;selected.vel[0]=Number($('editvx').value)*1000;selected.vel[2]=Number($('editvz').value)*1000;let v=meshes.get(selected.id);v.visualRadius=selected.kind==='star'?3.25:Math.max(.16,Math.pow(selected.radius/RE,.72)*.48);v.mesh.scale.setScalar(v.visualRadius/(v.mesh.geometry.parameters.radius||1));computeAcceleration();updateInspector();toast('Body properties updated.')};
-let pointer=null;renderer.domElement.addEventListener('pointermove',e=>{pointer={x:e.clientX,y:e.clientY};if(placing){let p=getPlacement(e);if(p)updatePreview(p)}});
-function bodyAtScreenPoint(e){let rect=renderer.domElement.getBoundingClientRect();mouse.x=((e.clientX-rect.left)/rect.width)*2-1;mouse.y=-((e.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(mouse,camera);let hits=raycaster.intersectObjects(bodies.map(b=>meshes.get(b.id).mesh),false);return hits.length?hits[0].object.userData.body:null}
-renderer.domElement.addEventListener('dblclick',e=>{if(placing)return;let b=bodyAtScreenPoint(e);if(b){selectBody(b);focusBody(b);toast('Focused on '+b.name)}});
-renderer.domElement.addEventListener('pointerdown',e=>{if(e.button===2){e.preventDefault();let p=getPlacement(e);if(!p)return;raycaster.setFromCamera(mouse,camera);let hitBody=null,best=Infinity;for(let b of bodies){let v=meshes.get(b.id),d=raycaster.ray.distanceToPoint(v.group.position);if(d<Math.max(.5,v.visualRadius*.8)&&d<best){best=d;hitBody=b}}if(hitBody)selectBody(hitBody)}});
-renderer.domElement.addEventListener('click',e=>{if(!placing||e.button!==0)return;let p=getPlacement(e);if(p)placeAt(p)});
-renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
-window.addEventListener('keydown',e=>{if(e.key==='Escape')cancelPlace()});
-window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
-requestAnimationFrame(frame);
-</script>
-</body></html>
+  <div id="viewport"></div>
+  <div id="labels"></div>
+  <div id="loading" role="status">Loading PLANETARY…</div>
+  <div id="placement-hud" hidden></div>
+
+  <header id="brand">PLANETARY <span id="backend"></span></header>
+  <div id="help">Drag: rotate · Scroll: zoom · Right-drag: pan · Right-click a body: properties · Double-click: follow</div>
+
+  <section id="add-panel" class="panel" hidden aria-label="Add object">
+    <h2>Add object</h2>
+    <fieldset class="modes">
+      <legend>Placement</legend>
+      <label><input type="radio" name="mode" value="orbit" checked><span>Orbit</span></label>
+      <label><input type="radio" name="mode" value="still"><span>Still</span></label>
+    </fieldset>
+    <div id="orbit-options">
+      <label class="field">Orbit around<select id="primary"></select></label>
+      <label class="field"><span>Eccentricity <output id="eccentricity-value"></output></span>
+        <input id="eccentricity" type="range" min="0" max="0.9" step="0.01" value="0"></label>
+      <label class="field">Clicked point is the
+        <select id="apsis"><option value="periapsis">closest point</option><option value="apoapsis">farthest point</option></select></label>
+    </div>
+    <div id="types"></div>
+  </section>
+
+  <aside id="inspector" class="panel" hidden aria-label="Properties">
+    <div class="inspector-head">
+      <input id="inspector-name" aria-label="Name" maxlength="40">
+      <button id="inspector-close" type="button" aria-label="Close properties">✕</button>
+    </div>
+    <div class="actions">
+      <button id="inspector-focus" type="button">Follow</button>
+      <button id="inspector-hold" type="button"></button>
+      <button id="inspector-delete" type="button" class="danger">Delete</button>
+    </div>
+    <div id="inspector-values"></div>
+  </aside>
+
+  <div id="notice" role="status" hidden></div>
+
+  <nav id="toolbar" aria-label="Toolbar">
+    <button id="add-button" type="button" class="primary" aria-expanded="false">＋ Add</button>
+    <button type="button" disabled title="Coming soon">Tools · Coming soon</button>
+    <span class="divider"></span>
+    <button id="play" type="button">Play</button>
+    <label>Speed <select id="rate"></select></label>
+    <label>Physics <select id="accuracy"></select></label>
+    <span id="clock">Day 0</span>
+    <button id="reset" type="button">Reset</button>
+  </nav>
+  <noscript>PLANETARY needs JavaScript.</noscript>
+</body>
+</html>

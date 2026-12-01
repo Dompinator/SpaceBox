@@ -1,0 +1,10 @@
+{
+  "name": "spacebox-planetary",
+  "private": true,
+  "type": "module",
+  "description": "PLANETARY: a browser-based planetary physics sandbox",
+  "scripts": {
+    "start": "python3 -m http.server 8000",
+    "test": "node --test tests/*.test.js"
+  }
+}
