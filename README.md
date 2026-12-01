@@ -1,60 +1,22 @@
-# PLANETARY
+# SpaceBox — 3D Planetary Collision & N-Body Sandbox
 
-A browser-based 3D planetary physics sandbox. No backend and no build step.
+Hyper-realistic SI-unit 3D N-body gravitational simulator, solar system architect, and planetary collision sandbox powered by Three.js, React, and TypeScript.
 
-**Stage 1** of development: the 3D environment, object creation, placement and
-N-body gravity.
+## Physics & Features
 
-## Run it
+- **Symplectic N-Body Gravity**: 4th-order Yoshida & 2nd-order Leapfrog integrators with encounter-aware sub-stepping to prevent high-velocity tunneling.
+- **Physical Particle Crash & Ejecta Swarm**: High-capacity typed-array SI particle swarm driven by real N-body gravity, Stefan-Boltzmann radiative cooling with blackbody thermal emission, and physical surface re-impact/accretion.
+- **Quality-Scaled Particle Budgets**: `LOW` (600), `MEDIUM` (1,800), `HIGH` (4,000), and `ULTRA` (7,500) active SI crash particles with matching macro fragment counts.
+- **Leinhardt & Stewart (2012) Impact Regimes**: Grazing hit-and-run tidal shearing, cratering ejecta curtains, catastrophic disruption, super-catastrophic fragmentation, and Roche limit tidal shredding.
+- **Thermal Magma Shaders & Procedural Worlds**: Custom GLSL magma impact scars, atmospheric Rayleigh limb scattering, procedural planetary textures, Cassini rings with real-time planet shadow casting, and procedural impact audio.
+- **6 Scenarios**: Our Solar System, Earth–Theia Giant Impact, Roche Limit Shredding, Binary Star Billiards, Jovian Moon System, and sunless Empty Sandbox.
 
-- **GitHub Pages:** repository Settings → Pages → *Deploy from a branch* →
-  `main`, folder `/ (root)`.
-- **Locally:** `npm start`, then open <http://localhost:8000>. Opening
-  `index.html` directly from disk does not work (browser module rules).
+## Development & GitHub Pages Build
 
-Add `?webgl` to the address to force the WebGL 2 renderer.
-
-## Controls
-
-| Action | Input |
-| --- | --- |
-| Rotate / zoom / pan | Drag / scroll / right-drag |
-| Properties | Right-click a body or its name (touch: long-press) |
-| Follow a body | Double-click it, or press F with it selected |
-| Place a body | Add → choose a type → click. Shift+click places several |
-| Cancel | Esc |
-| Play / pause | Space |
-
-## Folder structure
-
-```
-index.html          page and interface markup
-css/                interface styles
-src/
-  main.js           connects the modules and runs the frame loop
-  config/           constants; physics and graphics settings (kept separate)
-  physics/          gravity, integrator, orbits, temperature (no DOM, no Three.js)
-  objects/          body generation, body list, trail recording
-  render/           WebGPU/WebGL renderer, camera, planets, sky, lines
-  interaction/      pointer input and placement
-  ui/               toolbar, Add panel, properties sidebar, labels
-vendor/three/       Three.js r187 (MIT), stored locally
-tests/              physics tests: `npm test` (Node 20+)
+```bash
+npm install
+npm run dev
+npm run build
 ```
 
-## What the simulation does
-
-- Every body attracts every other body (direct-sum N-body, velocity Verlet with
-  an adaptive time step). Orbits are never scripted.
-- Sizes and distances share one scale. Small worlds are marked with dots.
-- **Still** bodies are held in place but still attract others, until released.
-- Temperature is an instantaneous radiative-equilibrium estimate.
-- The trails are recorded motion. The blue ellipse shown while placing is a
-  two-body prediction.
-- Surfaces are generated procedurally and are decorative.
-
-## Not implemented yet
-
-Collisions and fragmentation (the simulation pauses on contact), SPH, material
-physics, moons/asteroids as their own object types, graphics quality levels,
-cast shadows and eclipses, rings, saving, and the Tools menu.
+Static production bundles output to `dist/` with relative asset paths (`base: './'`) for direct GitHub Pages hosting (`gh-pages` branch).
