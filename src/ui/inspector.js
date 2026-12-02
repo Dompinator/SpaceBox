@@ -125,6 +125,6 @@ export class Inspector {
     this.set('angle', `${(((b.rotationAngle * 180) / Math.PI + 360) % 360).toFixed(1)}°`);
     this.set('spin', `${fmt.number(b.inertiaFactor * b.mass * b.radius ** 2 * b.spinRate)} kg·m²/s`);
     this.set('orbital', orbital === null ? null : `${fmt.number(orbital)} kg·m²/s`);
-    this.hold.textContent = b.fixed ? 'Release (enable physics)' : 'Hold still';
+    this.hold.textContent = b.fixed ? 'Release (let gravity act)' : 'Hold still';
   }
 }

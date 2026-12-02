@@ -258,7 +258,14 @@ export class SphSystem {
   }
 
   gravity() {
-    const { n, x, y, z, h, mass, ax, ay, az, externals } = this;
+    // The tree is an approximation (about 0.5% force error) that pays off with many particles.
+    if (this.n > 1500) this.treeGravity();
+    else this.directGravity();
+    this.externalGravity();
+  }
+
+  directGravity() {
+    const { n, x, y, z, h, mass, ax, ay, az } = this;
     for (let i = 0; i < n; i++) {
       const xi = x[i], yi = y[i], zi = z[i], mi = mass[i];
       const soft = 0.2 * h[i] * h[i];
@@ -271,11 +278,116 @@ export class SphSystem {
         gx += kj * dx; gy += kj * dy; gz += kj * dz;
         ax[j] -= ki * dx; ay[j] -= ki * dy; az[j] -= ki * dz;
       }
-      // Stars and other bodies that are not made of particles.
-      for (const e of externals) {
-        const dx = e.position[0] - xi, dy = e.position[1] - yi, dz = e.position[2] - zi;
+      ax[i] += gx; ay[i] += gy; az[i] += gz;
+    }
+  }
+
+  // Stars and other bodies that are not made of particles.
+  externalGravity() {
+    const { n, x, y, z, ax, ay, az, externals } = this;
+    for (const e of externals) {
+      for (let i = 0; i < n; i++) {
+        const dx = e.position[0] - x[i], dy = e.position[1] - y[i], dz = e.position[2] - z[i];
         const d = Math.max(Math.hypot(dx, dy, dz), e.radius);
         const k = (G * e.mass) / (d * d * d);
+        ax[i] += k * dx; ay[i] += k * dy; az[i] += k * dz;
+      }
+    }
+  }
+
+  growTree(capacity) {
+    const grow = (old, Type, per = 1) => {
+      const next = new Type(capacity * per);
+      if (old) next.set(old);
+      return next;
+    };
+    this.tChild = grow(this.tChild, Int32Array, 8);
+    this.tLeaf = grow(this.tLeaf, Int32Array);
+    this.tHas = grow(this.tHas, Uint8Array);
+    this.tParent = grow(this.tParent, Int32Array);
+    for (const name of ['tM', 'tX', 'tY', 'tZ', 'tS', 'tCx', 'tCy', 'tCz', 'tHalf']) this[name] = grow(this[name], Float64Array);
+    this.treeCapacity = capacity;
+  }
+
+  // Barnes-Hut octree with monopoles. Softening matches the direct sum.
+  treeGravity() {
+    const { n, x, y, z, h, mass, ax, ay, az } = this;
+    if (!this.treeCapacity || this.treeCapacity < 3 * n) this.growTree(Math.max(4 * n, 256));
+    let lx = Infinity, ly = Infinity, lz = Infinity, hx = -Infinity, hy = -Infinity, hz = -Infinity;
+    for (let i = 0; i < n; i++) {
+      lx = Math.min(lx, x[i]); hx = Math.max(hx, x[i]);
+      ly = Math.min(ly, y[i]); hy = Math.max(hy, y[i]);
+      lz = Math.min(lz, z[i]); hz = Math.max(hz, z[i]);
+    }
+    let count = 0;
+    const newNode = (cx, cy, cz, half, parent) => {
+      if (count === this.treeCapacity) this.growTree(this.treeCapacity * 2);
+      const id = count++;
+      this.tChild.fill(-1, id * 8, id * 8 + 8);
+      this.tLeaf[id] = -1; this.tHas[id] = 0; this.tParent[id] = parent;
+      this.tM[id] = this.tX[id] = this.tY[id] = this.tZ[id] = this.tS[id] = 0;
+      this.tCx[id] = cx; this.tCy[id] = cy; this.tCz[id] = cz; this.tHalf[id] = half;
+      return id;
+    };
+    const octant = (node, px, py, pz) => (px > this.tCx[node] ? 1 : 0) | (py > this.tCy[node] ? 2 : 0) | (pz > this.tCz[node] ? 4 : 0);
+    const child = (node, oct) => {
+      let c = this.tChild[node * 8 + oct];
+      if (c < 0) {
+        const q = this.tHalf[node] / 2;
+        c = newNode(this.tCx[node] + (oct & 1 ? q : -q), this.tCy[node] + (oct & 2 ? q : -q), this.tCz[node] + (oct & 4 ? q : -q), q, node);
+        this.tChild[node * 8 + oct] = c;
+      }
+      return c;
+    };
+    newNode((lx + hx) / 2, (ly + hy) / 2, (lz + hz) / 2, 0.5 * Math.max(hx - lx, hy - ly, hz - lz) * 1.0001 + 1e-6, -1);
+    for (let i = 0; i < n; i++) {
+      let node = 0;
+      for (let depth = 0; depth < 60; depth++) {
+        if (!this.tHas[node]) {
+          if (this.tLeaf[node] < 0) { this.tLeaf[node] = i; break; }
+          const j = this.tLeaf[node];
+          this.tLeaf[node] = -1;
+          this.tHas[node] = 1;
+          this.tLeaf[child(node, octant(node, x[j], y[j], z[j]))] = j;
+        }
+        node = child(node, octant(node, x[i], y[i], z[i]));
+      }
+    }
+    // Children always have larger indices than their parents.
+    for (let node = count - 1; node >= 0; node--) {
+      const j = this.tLeaf[node];
+      if (j >= 0) {
+        const m = mass[j];
+        this.tM[node] = m; this.tX[node] = m * x[j]; this.tY[node] = m * y[j]; this.tZ[node] = m * z[j]; this.tS[node] = m * 0.2 * h[j] * h[j];
+      }
+      const parent = this.tParent[node];
+      if (parent >= 0) {
+        this.tM[parent] += this.tM[node]; this.tX[parent] += this.tX[node]; this.tY[parent] += this.tY[node];
+        this.tZ[parent] += this.tZ[node]; this.tS[parent] += this.tS[node];
+      }
+      const m = this.tM[node];
+      if (m > 0) { this.tX[node] /= m; this.tY[node] /= m; this.tZ[node] /= m; this.tS[node] /= m; }
+    }
+    const { tChild, tLeaf, tHas, tM, tX, tY, tZ, tS, tHalf } = this;
+    const stack = new Int32Array(512);
+    for (let i = 0; i < n; i++) {
+      const xi = x[i], yi = y[i], zi = z[i];
+      const soft = 0.2 * h[i] * h[i];
+      let gx = 0, gy = 0, gz = 0;
+      let sp = 0;
+      stack[sp++] = 0;
+      while (sp > 0) {
+        const node = stack[--sp];
+        const dx = tX[node] - xi, dy = tY[node] - yi, dz = tZ[node] - zi;
+        const r2 = dx * dx + dy * dy + dz * dz;
+        if (!tHas[node]) {
+          if (tLeaf[node] === i || tLeaf[node] < 0) continue;
+        } else if (4 * tHalf[node] * tHalf[node] >= 0.25 * r2) {
+          for (let o = 0; o < 8; o++) { const c = tChild[node * 8 + o]; if (c >= 0) stack[sp++] = c; }
+          continue;
+        }
+        const r2s = r2 + soft + tS[node];
+        const k = (G * tM[node]) / (r2s * Math.sqrt(r2s));
         gx += k * dx; gy += k * dy; gz += k * dz;
       }
       ax[i] += gx; ay[i] += gy; az[i] += gz;

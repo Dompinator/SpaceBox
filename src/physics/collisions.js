@@ -66,8 +66,15 @@ export function setupImpact(body, target, speed, angle) {
 
 export class CollisionSystem {
   /** `createPort` returns an object with postMessage, onmessage and terminate. */
-  constructor(store, simulation, debris, createPort) {
-    Object.assign(this, { store, simulation, debris, createPort });
+  constructor(store, simulation, debris, createPort, { templates = false } = {}) {
+    Object.assign(this, { store, simulation, debris, createPort, templates });
+    this.templatePort = null;
+    this.templateQueue = [];
+    this.templateBusy = null;
+    if (templates) {
+      store.subscribe((event, body) => { if (event === 'add') this.prepare(body); });
+      store.bodies.forEach((b) => this.prepare(b));
+    }
     this.onStart = null;      // (cloud)
     this.onAppear = null;     // (added, originals) before the bodies are removed
     this.onFinish = null;     // (remnants, cloud)
@@ -82,6 +89,10 @@ export class CollisionSystem {
     this.generation++;
     this.port?.terminate();
     this.port = null;
+    this.templatePort?.terminate();
+    this.templatePort = null;
+    this.templateQueue = [];
+    this.templateBusy = null;
     this.cloud = null;        // stands in for the particles in gravity and camera
     this.snapshot = null;
     this.originals = new Map();
@@ -94,6 +105,45 @@ export class CollisionSystem {
     this.nextCheck = MIN_DURATION;
     this.finishRequested = false;
     this.simulation.attractors = [];
+  }
+
+  // Every planet keeps a relaxed set of particles ready, built in the background,
+  // so that an impact can start at once instead of after a wait.
+  prepare(body) {
+    if (!this.templates || body.type === 'star' || body.mass < MIN_PARTICLE_MASS_BODY) return;
+    if (body.template?.count === this.particleTarget) return;
+    if (this.templateQueue.includes(body) || this.templateBusy === body) return;
+    this.templateQueue.push(body);
+    this.nextTemplate();
+  }
+
+  nextTemplate() {
+    if (this.templateBusy || this.templateQueue.length === 0) return;
+    const body = this.templateQueue.shift();
+    if (!this.store.bodies.includes(body)) return this.nextTemplate();
+    this.templatePort ??= Object.assign(this.createPort(), { onmessage: ({ data }) => this.templateReady(data) });
+    this.templateBusy = body;
+    this.templateId = (this.templateId ?? 0) + 1;
+    this.templatePort.postMessage({ type: 'template', id: this.templateId, spec: particleSpec(body), count: this.particleTarget, generation: this.generation });
+  }
+
+  templateReady(data) {
+    const body = this.templateBusy;
+    if (data.generation !== this.generation || !body) return;
+    this.templateBusy = null;
+    if (data.type === 'template' && data.id === this.templateId && data.count === this.particleTarget) {
+      body.template = { count: data.count, mass: data.mass, radius: data.radius, particles: data.particles };
+    }
+    this.nextTemplate();
+  }
+
+  /** Changing the quality level changes the particle count, so templates are rebuilt. */
+  setParticleTarget(count) {
+    if (count === this.particleTarget) return;
+    this.particleTarget = count;
+    this.templateQueue.length = 0;
+    this.templateId = (this.templateId ?? 0) + 1;
+    for (const body of this.store.bodies) { body.template = null; this.prepare(body); }
   }
 
   get active() { return this.cloud !== null || this.queue.size > 0 || this.busy; }
@@ -210,9 +260,9 @@ export class CollisionSystem {
     this.sending = bodies;
     this.queue.clear();
     if (bodies.length === 0) return;
-    this.onMessage?.('Preparing collision particles…');
+    if (bodies.some((b) => b.template?.count !== this.particleTarget)) this.onMessage?.('Preparing collision particles…');
     const { courant } = this.simulation.preset;
-    this.send({ type: 'add', bodies: bodies.map(particleSpec), target: this.particleTarget, courant });
+    this.send({ type: 'add', bodies: bodies.map((b) => ({ ...particleSpec(b), template: b.template })), target: this.particleTarget, courant });
   }
 
   receive(data) {
@@ -255,6 +305,7 @@ export class CollisionSystem {
     this.simulation.refresh();
     this.nextCheck = this.elapsed + this.minimumDuration();
     this.deadline = this.elapsed + 3 * this.minimumDuration();
+    for (const b of bodies) b.template = null;
     this.onMessage?.(`${bodies.map((b) => b.name).join(' and ')} became ${data.count} particles.`);
   }
 

@@ -42,8 +42,8 @@ async function main() {
   const trails = new TrailRecorder(store);
   const debris = new DebrisField();
   const collisions = new CollisionSystem(store, simulation, debris,
-    () => new Worker(new URL('./physics/sph/worker.js', import.meta.url), { type: 'module' }));
-  collisions.particleTarget = GRAPHICS.particles;
+    () => new Worker(new URL('./physics/sph/worker.js', import.meta.url), { type: 'module' }), { templates: true });
+  collisions.setParticleTarget(GRAPHICS.particles);
   simulation.onStep = () => {
     trails.record();
     return collisions.detect();
@@ -128,7 +128,7 @@ async function main() {
   const applyGraphics = (key) => {
     setGraphics(key);
     try { localStorage.setItem(GRAPHICS_KEY, key); } catch { /* not remembered */ }
-    collisions.particleTarget = GRAPHICS.particles;
+    collisions.setParticleTarget(GRAPHICS.particles);
     notices.show('Applying graphics quality…', 0);
     // Let the message appear before the surfaces are repainted.
     setTimeout(() => {

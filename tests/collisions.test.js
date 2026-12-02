@@ -25,17 +25,17 @@ function testPort() {
   return port;
 }
 
-function world() {
+function world({ templates = false } = {}) {
   const store = new BodyStore();
   const sim = new Simulation(store, PHYSICS_PRESETS.standard);
   const debris = new DebrisField();
-  let port;
-  const collisions = new CollisionSystem(store, sim, debris, () => (port = testPort()));
+  const ports = [];
+  const collisions = new CollisionSystem(store, sim, debris, () => { ports.push(testPort()); return ports.at(-1); }, { templates });
   sim.onStep = () => collisions.detect();
   sim.onAdvance = (s) => debris.advance(s, store.bodies);
   sim.running = true;
   sim.rate = 86400;
-  const frame = () => { if (!collisions.update(0.05)) sim.update(0.05); port?.deliver(); };
+  const frame = () => { if (!collisions.update(0.05)) sim.update(0.05); ports.forEach((p) => p.deliver()); };
   collisions.particleTarget = 500;
   return { store, sim, debris, collisions, frame };
 }
@@ -164,6 +164,66 @@ for (const key of ['potato', 'low', 'medium']) {
     setupImpact(b, a, 1.2, 20);
     sim.refresh();
     for (let i = 0; i < 2000 && !collisions.cloud; i++) frame();
-    assert.ok(Math.abs(collisions.snapshot.count - GRAPHICS_PRESETS[key].particles) <= 2);
+    const target = GRAPHICS_PRESETS[key].particles;
+    // The heavier planet gets the full count; the lighter one proportionally fewer.
+    assert.ok(collisions.snapshot.count >= target - 2 && collisions.snapshot.count <= 2 * target);
   });
 }
+
+test('planets with ready-made particles start a collision without building them', () => {
+  const { store, sim, collisions, frame } = world({ templates: true });
+  collisions.particleTarget = 600;
+  const a = store.add(createBody('medium', 3));
+  const small = createBody('small', 5);
+  small.position = [5e8, 0, 0];
+  const b = store.add(small);
+  assert.equal(a.template, undefined);
+  for (let i = 0; i < 6; i++) frame();
+  assert.equal(a.template?.count, 600);
+  assert.equal(b.template?.count, 600);
+  b.position = [5e7, 0, 0];
+  setupImpact(b, a, 1.2, 20);
+  sim.refresh();
+  let added;
+  const original = collisions.onAppear;
+  collisions.onAppear = (data, originals) => { added = data; original?.(data, originals); };
+  for (let i = 0; i < 4000 && !collisions.cloud; i++) frame();
+  assert.ok(collisions.cloud);
+  assert.ok(added.length === 2);
+  assert.equal(a.template, null);
+});
+
+test('still bodies attract each other once physics runs', () => {
+  const { store, sim } = world();
+  const a = createBody('medium', 3);
+  const b = createBody('medium', 4);
+  a.position = [0, 0, 0];
+  b.position = [3e8, 0, 0];
+  store.add(a);
+  store.add(b);
+  sim.refresh();
+  assert.equal(a.fixed || b.fixed, false);
+  const gap = () => distance(a.position, b.position);
+  const before = gap();
+  sim.running = true;
+  sim.advance(5 * 86400);
+  assert.ok(gap() < before && length(a.velocity) > 0 && length(b.velocity) > 0);
+});
+
+test('tree gravity agrees with direct summation', () => {
+  const s = new SphSystem();
+  const b = createBody('medium', 3);
+  s.add(buildParticles({ mass: b.mass, radius: b.radius, coreFraction: 0.3 }, 3000, createRandom(1).next));
+  s.ax.fill(0); s.ay.fill(0); s.az.fill(0);
+  s.directGravity();
+  const direct = [Float64Array.from(s.ax), Float64Array.from(s.ay), Float64Array.from(s.az)];
+  s.ax.fill(0); s.ay.fill(0); s.az.fill(0);
+  s.treeGravity();
+  let worst = 0;
+  let mean = 0;
+  for (let i = 0; i < s.n; i++) {
+    mean += Math.hypot(direct[0][i], direct[1][i], direct[2][i]) / s.n;
+    worst = Math.max(worst, Math.hypot(s.ax[i] - direct[0][i], s.ay[i] - direct[1][i], s.az[i] - direct[2][i]));
+  }
+  assert.ok(worst / mean < 0.03, `worst error ${worst / mean}`);
+});

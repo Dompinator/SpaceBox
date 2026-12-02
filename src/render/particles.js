@@ -87,7 +87,7 @@ export class ParticleView {
         const isHot = s.heat[i] > GLOW_FROM;
         this.put(isHot ? this.hot : this.cool, isHot ? hot++ : cool++,
           s.positions[3 * i] / METERS_PER_UNIT, s.positions[3 * i + 1] / METERS_PER_UNIT, s.positions[3 * i + 2] / METERS_PER_UNIT,
-          (0.68 * s.spacing[i]) / METERS_PER_UNIT, isHot ? glow(this.color, s.heat[i]) : base);
+          (0.78 * s.spacing[i]) / METERS_PER_UNIT, isHot ? glow(this.color, s.heat[i]) : base);
       }
       this.finish(this.cool, cool);
       this.finish(this.hot, hot);

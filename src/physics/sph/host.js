@@ -22,27 +22,44 @@ export class SphHost {
   handle(message) {
     if (message.type === 'add') return this.add(message);
     if (message.type === 'step') return this.step(message);
+    if (message.type === 'template') return this.template(message);
     if (message.type === 'finish') return this.finish();
     if (message.type === 'clear') { this.clear(); return { type: 'cleared' }; }
     throw new Error(`unknown message ${message.type}`);
   }
 
-  /** Build, relax and insert bodies. `target` is the particle budget. */
+  /** Build and relax a body's particles ahead of time (no state is kept here). */
+  template({ id, spec, count }) {
+    return { type: 'template', id, count, mass: spec.mass, radius: spec.radius, particles: this.build(spec, count) };
+  }
+
+  build(spec, count) {
+    // Large sets settle in fewer, and each step costs far more.
+    return relax(buildParticles(spec, count, createRandom(spec.seed).next), count > 2000 ? 70 : 120);
+  }
+
+  /** Insert bodies, using ready-made particles where they are still valid. */
   add({ bodies, target, courant }) {
     if (courant) this.system.courant = courant;
-    const total = bodies.reduce((s, b) => s + b.mass, 0);
-    this.particleMass ||= total / target;
+    // The heaviest body gets `target` particles; lighter ones get proportionally fewer.
+    this.particleMass ||= Math.max(...bodies.map((b) => b.mass)) / target;
     const added = [];
+    let fromTemplate = 0;
     for (const spec of bodies) {
       const count = Math.round(Math.min(target, Math.max(80, spec.mass / this.particleMass)));
-      // Large sets settle in fewer, and each step costs far more.
-      const particles = relax(buildParticles(spec, count, createRandom(spec.seed).next), count > 2000 ? 70 : 120);
+      const t = spec.template;
+      let particles;
+      if (t && t.count === count && Math.abs(t.mass / spec.mass - 1) < 0.01 && Math.abs(t.radius / spec.radius - 1) < 0.01) {
+        const k = spec.mass / t.mass;
+        particles = t.particles.map((p) => ({ ...p, mass: p.mass * k }));
+        fromTemplate++;
+      } else particles = this.build(spec, count);
       this.system.add(particles, { position: spec.position, velocity: spec.velocity, spin: spec.spin, source: spec.id, ids: this.nextId });
       // Appearance data for the renderer, in particle-id order.
       added.push({ source: spec.id, first: this.nextId, directions: particles.map((p) => [p.x, p.y, p.z, p.depth, p.material]) });
       this.nextId += count;
     }
-    return { type: 'added', added, ...this.snapshot() };
+    return { type: 'added', added, fromTemplate, ...this.snapshot() };
   }
 
   /** Advance up to `seconds`, stopping early after `budget` ms of wall time. */
@@ -76,7 +93,7 @@ export class SphHost {
       positions[3 * i + 2] = s.z[i] - centre.position[2];
       heat[i] = Math.max(0, s.u[i] - s.uStart[i]) / MATERIALS[s.material[i]].heatCapacity;
       // Size used for drawing: thinly spread particles are not drawn inflated.
-      spacing[i] = Math.min(s.h[i], 0.85 * s.h0[i]) / 1.3;
+      spacing[i] = Math.min(s.h[i], s.h0[i]) / 1.3;
       radii.push(Math.hypot(positions[3 * i], positions[3 * i + 1], positions[3 * i + 2]));
     }
     radii.sort((a, b) => a - b);

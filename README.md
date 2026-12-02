@@ -50,7 +50,9 @@ tests/              physics tests: `npm test` (Node 20+)
 - Every body attracts every other body (direct-sum N-body, velocity Verlet with
   an adaptive time step). Orbits are never scripted.
 - Sizes and distances share one scale. Small worlds are marked with dots.
-- **Still** bodies are held in place but still attract others, until released.
+- **Still** places a body at rest (zero velocity). Nothing moves until you press
+  Play, then gravity acts on it like on any other body. Use *Hold still* in the
+  properties panel to pin a body in place.
 - Temperature is an instantaneous radiative-equilibrium estimate.
 - The trails are recorded motion. The blue ellipse shown while placing is a
   two-body prediction.

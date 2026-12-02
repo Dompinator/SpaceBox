@@ -52,7 +52,7 @@ export class Placement {
 
     const overlapping = bodies.find((b) => distance(point, b.position) < (b.radius + body.radius) * 1.4);
     if (overlapping) return { point, error: `Too close to ${overlapping.name}.` };
-    if (options.mode === 'still') return { point, velocity: [0, 0, 0], fixed: true, lines: [`Held still at ${fmt.distance(length(point))} from the origin`] };
+    if (options.mode === 'still') return { point, velocity: [0, 0, 0], fixed: false, lines: ['Placed at rest. Gravity acts on it once you press Play.'] };
 
     const primary = options.primary ?? dominantBodyAt(bodies, point, body.mass);
     if (!primary) return { point, error: 'Orbit mode needs a more massive body. Use Still mode instead.' };
