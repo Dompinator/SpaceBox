@@ -1,6 +1,0 @@
-{
-  "name": "SpaceBox",
-  "description": "3D planetary collision simulator and solar system sandbox with realistic N-body orbital mechanics, impact fragmentation, tidal disruption, and procedural worlds.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
