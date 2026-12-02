@@ -1,7 +1,8 @@
 // Draws collision particles and debris. Every dot drawn here is one simulated
 // piece of mass at its simulated position.
 import * as THREE from 'three';
-import { vec3, normalView, instancedBufferAttribute, uniform } from 'three/tsl';
+import { vec3, vec2, float, normalView, instancedBufferAttribute, uniform, positionLocal, texture, atan, acos, fract } from 'three/tsl';
+import { setLight } from './particleMaterial.js';
 import { METERS_PER_UNIT } from '../config/constants.js';
 import { IRON, GAS } from '../physics/sph/eos.js';
 import { GRAPHICS } from '../config/settings.js';
@@ -16,22 +17,6 @@ function glow(color, kelvin) {
   return color.setRGB(0.22 + 0.78 * Math.min(1, 2.5 * t), 0.025 + 0.6 * t, 0.005 + 0.28 * t * t);
 }
 
-// Average the surface colour around a direction, so neighbouring particles
-// blend into each other instead of showing one flat patch each.
-const OFFSETS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
-const sum = new THREE.Color();
-function smoothSample(sample, body, [x, y, z]) {
-  const centre = sample(body, [x, y, z]);
-  if (!centre) return null;
-  sum.copy(centre);
-  let n = 1;
-  for (const [a, b, c] of OFFSETS) {
-    const colour = sample(body, [x + 0.12 * a, y + 0.12 * b, z + 0.12 * c]);
-    if (colour) { sum.add(colour); n++; }
-  }
-  return sum.multiplyScalar(1 / n).clone();
-}
-
 export class ParticleView {
   constructor(scene) {
     this.geometry = new THREE.IcosahedronGeometry(1, GRAPHICS.particleDetail);
@@ -44,18 +29,15 @@ export class ParticleView {
       scene.add(mesh);
       return mesh;
     };
-    // Every particle is lit as a point on a smooth ball around the centre of the
-    // body it came from, so overlapping particles read as one continuous surface.
-    this.normals = new THREE.InstancedBufferAttribute(new Float32Array(CAPACITY * 3), 3);
+    // Solid particles are drawn one mesh per source body. Each pixel looks up the
+    // body's own surface texture at the place that pixel started from, and is lit
+    // as a point on a smooth ball, so the particles read as the planet itself.
     this.sun = uniform(new THREE.Vector3(1, 0, 0));
     this.ambient = uniform(0.05);
-    const smooth = new THREE.MeshBasicNodeMaterial();
-    const normal = instancedBufferAttribute(this.normals);
-    const lambert = normal.dot(this.sun).max(0).mul(0.85).add(this.ambient);
-    smooth.colorNode = vec3(lambert);   // instance colour is multiplied in by the material
-    this.cool = make(smooth);
-    this.groupOf = [];   // particle id -> index of the body group it came from
-    this.centres = [];
+    this.groups = [];     // per source body: { mesh, centre, centroid, count }
+    this.p0 = [];         // particle id -> [x, y, z] start position in the texture frame, in body radii
+    this.groupOf = [];    // particle id -> group index
+    this.scene = scene;
     // Glowing particles light themselves; darker edges keep them readable.
     const glowing = new THREE.MeshBasicNodeMaterial();
     glowing.colorNode = vec3(normalView.z.abs().mul(0.6).add(0.4));
@@ -68,7 +50,8 @@ export class ParticleView {
   }
 
   dispose() {
-    for (const mesh of [this.cool, this.hot, this.debris]) {
+    this.clearGroups();
+    for (const mesh of [this.hot, this.debris]) {
       mesh.removeFromParent();
       mesh.material.dispose();
       mesh.dispose();
@@ -76,16 +59,49 @@ export class ParticleView {
     this.geometry.dispose();
   }
 
-  /** Outer particles take the colour of the surface where they started. */
-  paint(added, originals, sample) {
-    added.forEach((group, g) => {
+  clearGroups() {
+    for (const g of this.groups) { g.mesh.removeFromParent(); g.mesh.material.dispose(); g.mesh.dispose(); }
+    this.groups = [];
+  }
+
+  /** Make a mesh for each body that has just turned into particles. */
+  paint(added, originals, view) {
+    for (const group of added) {
       const body = originals.get(group.source);
+      const map = body ? view.textureOf(body) : null;
+      const n = group.directions.length;
+      const g = this.groups.length;
+      const centre = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+      const start = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+      const centroid = uniform(new THREE.Vector3());
+      const radius = float(body ? body.radius / METERS_PER_UNIT : 1);
       group.directions.forEach(([x, y, z, depth, material], k) => {
-        const surface = depth > 0.78 && body ? smoothSample(sample, body, [x, y, z]) : null;
-        this.colors[group.first + k] = surface ?? BASE[material === GAS ? GAS : material === IRON ? IRON : 0];
+        const local = body ? view.localDirection(body, [x, y, z]) : [x, y, z];
+        const r = Math.hypot(...local) || 1;
+        // Position in body radii, in the frame the texture is laid out in.
+        const scale = (body ? depth : 1) / r;
+        this.p0[group.first + k] = [local[0] * scale, local[1] * scale, local[2] * scale];
         this.groupOf[group.first + k] = g;
+        this.colors[group.first + k] = BASE[material === GAS ? GAS : material === IRON ? IRON : 0];
       });
-    });
+      const material = new THREE.MeshBasicNodeMaterial();
+      const normal = positionLocal.sub(centroid).normalize();
+      const light = normal.dot(this.sun).max(0).mul(0.85).add(this.ambient);
+      if (map) {
+        // positionLocal is this pixel's place in the mesh; subtracting the particle's
+        // centre leaves the offset inside the particle, which carries over to the texture.
+        const direction = instancedBufferAttribute(start).add(positionLocal.sub(instancedBufferAttribute(centre)).div(radius)).normalize();
+        const u = fract(atan(direction.z, direction.x.negate()).div(2 * Math.PI).add(1));
+        const v = acos(direction.y.clamp(-1, 1)).div(Math.PI);
+        material.colorNode = texture(map, vec2(u, float(1).sub(v))).level(0).rgb.mul(light);
+      } else material.colorNode = vec3(0.55).mul(light);
+      const mesh = new THREE.InstancedMesh(this.geometry, material, n);
+      mesh.frustumCulled = false;
+      mesh.count = 0;
+      mesh.visible = false;
+      this.scene.add(mesh);
+      this.groups.push({ mesh, centre, start, centroid, n });
+    }
     this.shown = null;
   }
 
@@ -106,40 +122,52 @@ export class ParticleView {
 
   /** `light` is the world direction towards the star, or null. */
   update(collisions, debris, origin, light = null) {
-    if (light) { this.sun.value.set(light[0], light[1], light[2]); this.ambient.value = 0.05; } else { this.sun.value.set(0.7, 0.4, 0.6).normalize(); this.ambient.value = 0.1; }
+    setLight(this.sun, this.ambient, light);
     const s = collisions.snapshot;
+    if (!s && this.groups.length) this.clearGroups();
     // Particle positions only change when the worker replies.
     if (s !== this.shown) {
       this.shown = s;
-      let cool = 0, hot = 0;
-      // Centre of each source body's particles; they are lit as one ball.
-      const sums = [];
+      let hot = 0;
       const count = Math.min(s?.count ?? 0, CAPACITY);
+      const used = this.groups.map(() => 0);
+      const sums = this.groups.map(() => [0, 0, 0, 0]);
       for (let i = 0; i < count; i++) {
-        const g = this.groupOf[s.ids[i]] ?? 0;
-        const c = (sums[g] ??= [0, 0, 0, 0]);
+        const c = sums[this.groupOf[s.ids[i]] ?? 0];
+        if (!c) continue;
         c[0] += s.positions[3 * i]; c[1] += s.positions[3 * i + 1]; c[2] += s.positions[3 * i + 2]; c[3]++;
       }
+      this.groups.forEach((g, k) => {
+        const c = sums[k];
+        if (c[3]) g.centroid.value.set(c[0] / c[3] / METERS_PER_UNIT, c[1] / c[3] / METERS_PER_UNIT, c[2] / c[3] / METERS_PER_UNIT);
+      });
       for (let i = 0; i < count; i++) {
-        const base = this.colors[s.ids[i]] ?? BASE[0];
         const isHot = s.heat[i] > GLOW_FROM;
-        if (!isHot) {
-          const c = sums[this.groupOf[s.ids[i]] ?? 0];
-          const nx = s.positions[3 * i] - c[0] / c[3], ny = s.positions[3 * i + 1] - c[1] / c[3], nz = s.positions[3 * i + 2] - c[2] / c[3];
-          const len = Math.hypot(nx, ny, nz) || 1;
-          this.normals.setXYZ(cool, nx / len, ny / len, nz / len);
-        }
-        this.put(isHot ? this.hot : this.cool, isHot ? hot++ : cool++,
-          s.positions[3 * i] / METERS_PER_UNIT, s.positions[3 * i + 1] / METERS_PER_UNIT, s.positions[3 * i + 2] / METERS_PER_UNIT,
-          (1.0 * s.spacing[i]) / METERS_PER_UNIT, isHot ? glow(this.color, s.heat[i]) : base);
+        const x = s.positions[3 * i] / METERS_PER_UNIT, y = s.positions[3 * i + 1] / METERS_PER_UNIT, z = s.positions[3 * i + 2] / METERS_PER_UNIT;
+        const radius = s.spacing[i] / METERS_PER_UNIT;
+        const g = this.groups[this.groupOf[s.ids[i]] ?? 0];
+        if (isHot || !g) { this.put(this.hot, hot++, x, y, z, radius, glow(this.color, s.heat[i])); continue; }
+        const k = used[this.groups.indexOf(g)]++;
+        this.dummy.position.set(x, y, z);
+        this.dummy.scale.setScalar(radius);
+        this.dummy.updateMatrix();
+        g.mesh.setMatrixAt(k, this.dummy.matrix);
+        g.centre.setXYZ(k, x, y, z);
+        const p = this.p0[s.ids[i]] ?? [0, 0, 0];
+        g.start.setXYZ(k, p[0], p[1], p[2]);
       }
-      this.normals.needsUpdate = true;
-      this.finish(this.cool, cool);
+      this.groups.forEach((g, k) => {
+        g.mesh.count = used[k];
+        g.mesh.visible = used[k] > 0;
+        g.mesh.instanceMatrix.needsUpdate = true;
+        g.centre.needsUpdate = true;
+        g.start.needsUpdate = true;
+      });
       this.finish(this.hot, hot);
     }
     if (s) {
       const c = collisions.cloud.position;
-      for (const mesh of [this.cool, this.hot]) {
+      for (const mesh of [this.hot, ...this.groups.map((g) => g.mesh)]) {
         mesh.position.set((c[0] - origin[0]) / METERS_PER_UNIT, (c[1] - origin[1]) / METERS_PER_UNIT, (c[2] - origin[2]) / METERS_PER_UNIT);
       }
     }

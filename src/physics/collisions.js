@@ -37,6 +37,7 @@ function particleSpec(b) {
     coreFraction: iron,
     position: [...b.position],
     velocity: b.fixed ? [0, 0, 0] : [...b.velocity],
+    orientation: b.orientation ?? null,
     spin: scale(b.spinAxis ?? [-Math.sin(b.axialTilt), Math.cos(b.axialTilt), 0], b.spinRate),
   };
 }
@@ -260,7 +261,6 @@ export class CollisionSystem {
     this.sending = bodies;
     this.queue.clear();
     if (bodies.length === 0) return;
-    if (bodies.some((b) => b.template?.count !== this.particleTarget)) this.onMessage?.('Preparing collision particles…');
     const { courant } = this.simulation.preset;
     this.send({ type: 'add', bodies: bodies.map((b) => ({ ...particleSpec(b), template: b.template })), target: this.particleTarget, courant });
   }
@@ -306,12 +306,11 @@ export class CollisionSystem {
     this.nextCheck = this.elapsed + this.minimumDuration();
     this.deadline = this.elapsed + 3 * this.minimumDuration();
     for (const b of bodies) b.template = null;
-    this.onMessage?.(`${bodies.map((b) => b.name).join(' and ')} became ${data.count} particles.`);
   }
 
-  // At least 25 free-fall times of the largest body involved.
+  // At least 12 free-fall times of the largest body involved.
   minimumDuration() {
-    const times = [...this.originals.values()].map((b) => 25 * Math.sqrt(b.radius ** 3 / (G * b.mass)));
+    const times = [...this.originals.values()].map((b) => 12 * Math.sqrt(b.radius ** 3 / (G * b.mass)));
     return Math.max(MIN_DURATION, ...times);
   }
 
@@ -356,7 +355,5 @@ export class CollisionSystem {
     }
     this.simulation.refresh();
     this.onFinish?.(remnants, cloud);
-    const pieces = remnants.length === 1 ? '1 body' : `${remnants.length} bodies`;
-    this.onMessage?.(`Collision over: ${pieces} and ${data.debris.length} debris pieces remain.`);
   }
 }

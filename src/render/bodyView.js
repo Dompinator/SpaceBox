@@ -4,6 +4,7 @@ import { color, normalView, positionViewDirection, positionLocal, uniform, float
 import { METERS_PER_UNIT } from '../config/constants.js';
 import { GRAPHICS } from '../config/settings.js';
 import { createSurfaceTexture, createGlowTexture } from './textures.js';
+import { setLight } from './particleMaterial.js';
 
 const spheres = new Map();
 function sphere() {
@@ -49,6 +50,10 @@ export class BodyView {
     this.tilt.add(this.mesh);
     this.group.add(this.tilt);
 
+    this.sun = uniform(new THREE.Vector3(1, 0, 0));
+    this.ambient = uniform(0.1);
+    this.q = new THREE.Quaternion();
+
     if (body.type === 'star') {
       // decay 0: no inverse-square dimming, so distant worlds remain visible.
       this.light = new THREE.PointLight(0xfff2e0, 2.6, 0, 0);
@@ -56,7 +61,7 @@ export class BodyView {
       this.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture, blending: THREE.AdditiveBlending, depthWrite: false }));
       this.group.add(this.light, this.glow);
     } else if (body.hasAtmosphere && GRAPHICS.atmospheres) {
-      this.sunDirection = uniform(new THREE.Vector3(1, 0, 0));
+      this.sunDirection = this.sun;
       this.group.add(atmosphere(body, this.sunDirection));
     }
   }
@@ -71,14 +76,43 @@ export class BodyView {
     const radius = this.body.radius / METERS_PER_UNIT;
     this.group.scale.setScalar(radius);
     this.mesh.rotation.y = this.body.rotationAngle;
+    // Handed to the collision code so particles start in the orientation shown.
+    this.tilt.updateMatrixWorld(true);
+    this.mesh.updateMatrixWorld(true);
+    this.mesh.getWorldQuaternion(this.q);
+    this.body.orientation = [this.q.x, this.q.y, this.q.z, this.q.w];
     if (this.glow) {
       // Keep the glare visible when the disc itself is tiny.
       const distance = camera.position.distanceTo(this.group.position);
       this.glow.scale.setScalar(Math.max(7, (distance * 0.06) / radius));
     }
-    if (this.sunDirection && star) {
-      this.sunDirection.value.set(star.position[0] - p[0], star.position[1] - p[1], star.position[2] - p[2]).normalize();
+    if (star && star !== this.body) {
+      this.sun.value.set(star.position[0] - p[0], star.position[1] - p[1], star.position[2] - p[2]).normalize();
+      this.ambient.value = 0.05;
+    } else if (this.body.type !== 'star') setLight(this.sun, this.ambient, null);
+  }
+
+  /** Surface colour at a direction in the body's own frame, averaged with its surroundings. */
+  colourAt(direction, blend = 0.12) {
+    const image = this.mesh.material.map?.image;
+    if (!image?.getContext) return null;
+    this.pixels ??= image.getContext('2d').getImageData(0, 0, image.width, image.height).data;
+    const pick = (x, y, z) => {
+      const len = Math.hypot(x, y, z) || 1;
+      const u = (Math.atan2(z / len, -x / len) / (2 * Math.PI) + 1) % 1;
+      const v = Math.acos(Math.max(-1, Math.min(1, y / len))) / Math.PI;
+      const i = 4 * (Math.min(image.height - 1, Math.floor(v * image.height)) * image.width + Math.min(image.width - 1, Math.floor(u * image.width)));
+      return [this.pixels[i], this.pixels[i + 1], this.pixels[i + 2]];
+    };
+    const length = Math.hypot(...direction) || 1;
+    const [x, y, z] = direction.map((v) => v / length);
+    const taps = [[0, 0, 0], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+    const sum = [0, 0, 0];
+    for (const [a, b, c] of taps) {
+      const px = pick(x + blend * a, y + blend * b, z + blend * c);
+      for (let k = 0; k < 3; k++) sum[k] += px[k];
     }
+    return new THREE.Color().setRGB(sum[0] / 1785, sum[1] / 1785, sum[2] / 1785, THREE.SRGBColorSpace);
   }
 
   dispose() {

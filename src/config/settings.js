@@ -11,11 +11,11 @@ export const PHYSICS_PRESETS = {
 };
 
 export const GRAPHICS_PRESETS = {
-  potato: { label: 'Potato', particles: 400,  textureWidth: 256,  sphereSegments: 24,  maxPixelRatio: 0.75, starCount: 1500,  atmospheres: false, particleDetail: 0 },
-  low:    { label: 'Low',    particles: 700,  textureWidth: 512,  sphereSegments: 48,  maxPixelRatio: 1,    starCount: 3500,  atmospheres: true,  particleDetail: 0 },
-  medium: { label: 'Medium', particles: 1200, textureWidth: 1024, sphereSegments: 64,  maxPixelRatio: 1.5,  starCount: 6000,  atmospheres: true,  particleDetail: 1 },
-  high:   { label: 'High',   particles: 2500, textureWidth: 1536, sphereSegments: 96,  maxPixelRatio: 2,    starCount: 9000,  atmospheres: true,  particleDetail: 1 },
-  ultra:  { label: 'Ultra',  particles: 5000, textureWidth: 2048, sphereSegments: 160, maxPixelRatio: 2,    starCount: 14000, atmospheres: true,  particleDetail: 2 },
+  potato: { label: 'Potato', particles: 300,  textureWidth: 256,  sphereSegments: 24,  maxPixelRatio: 0.75, starCount: 1500,  atmospheres: false, particleDetail: 0 },
+  low:    { label: 'Low',    particles: 500,  textureWidth: 512,  sphereSegments: 48,  maxPixelRatio: 1,    starCount: 3500,  atmospheres: true,  particleDetail: 0 },
+  medium: { label: 'Medium', particles: 800, textureWidth: 1024, sphereSegments: 64,  maxPixelRatio: 1.5,  starCount: 6000,  atmospheres: true,  particleDetail: 1 },
+  high:   { label: 'High',   particles: 1800, textureWidth: 1536, sphereSegments: 96,  maxPixelRatio: 2,    starCount: 9000,  atmospheres: true,  particleDetail: 1 },
+  ultra:  { label: 'Ultra',  particles: 4000, textureWidth: 2048, sphereSegments: 160, maxPixelRatio: 2,    starCount: 14000, atmospheres: true,  particleDetail: 2 },
 };
 
 export const DEFAULT_GRAPHICS = 'medium';

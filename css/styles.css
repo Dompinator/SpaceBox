@@ -84,8 +84,6 @@ dd { margin: 0; white-space: pre-line; font-variant-numeric: tabular-nums; overf
 #impact h3 { margin-top: 0; }
 #impact button { width: 100%; }
 
-#collision { position: fixed; z-index: 2; left: 50%; top: 58px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px;
-  width: max-content; max-width: calc(100% - 24px); padding: 7px 8px 7px 14px; background: var(--panel); border: 1px solid #ffa24c; border-radius: 8px; }
 
 #placement-hud { position: fixed; z-index: 2; left: 0; top: 0; width: 270px; padding: 8px 10px; white-space: pre-line; pointer-events: none;
   background: var(--panel); border: 1px solid var(--line); border-radius: 8px; font-size: 12px; }

@@ -68,17 +68,22 @@ export class SceneView {
   /** Surface colour of a body in a given world direction, or null. */
   sample(body, direction) {
     const view = this.views.get(body)?.view;
-    const image = view?.mesh.material.map?.image;
-    if (!image) return null;
-    view.pixels ??= image.getContext('2d').getImageData(0, 0, image.width, image.height).data;
+    if (!view) return null;
     view.group.updateMatrixWorld(true);
     const local = new THREE.Vector3(...direction).normalize()
       .applyQuaternion(view.mesh.getWorldQuaternion(new THREE.Quaternion()).invert());
-    // Inverse of the SphereGeometry UV mapping.
-    const u = (Math.atan2(local.z, -local.x) / (2 * Math.PI) + 1) % 1;
-    const v = Math.acos(Math.max(-1, Math.min(1, local.y))) / Math.PI;
-    const i = 4 * (Math.min(image.height - 1, Math.floor(v * image.height)) * image.width + Math.min(image.width - 1, Math.floor(u * image.width)));
-    return new THREE.Color().setRGB(view.pixels[i] / 255, view.pixels[i + 1] / 255, view.pixels[i + 2] / 255, THREE.SRGBColorSpace);
+    return view.colourAt([local.x, local.y, local.z]);
+  }
+
+  textureOf(body) { return this.views.get(body)?.view.mesh.material.map ?? null; }
+
+  /** A world-space direction expressed in the body's own (texture) frame. */
+  localDirection(body, direction) {
+    const view = this.views.get(body)?.view;
+    if (!view) return direction;
+    view.group.updateMatrixWorld(true);
+    const v = new THREE.Vector3(...direction).applyQuaternion(view.mesh.getWorldQuaternion(new THREE.Quaternion()).invert());
+    return [v.x, v.y, v.z];
   }
 
   update(collisions, debris) {

@@ -74,11 +74,11 @@ be computed (typically a minute or two of waiting for half a day of impact).
 
 | Graphics | Particles | Textures |
 | --- | --- | --- |
-| Potato | 400 | 256 px |
-| Low | 700 | 512 px |
-| Medium (default) | 1200 | 1024 px |
-| High | 2500 | 1536 px |
-| Ultra | 5000 | 2048 px |
+| Potato | 300 | 256 px |
+| Low | 500 | 512 px |
+| Medium (default) | 800 | 1024 px |
+| High | 1800 | 1536 px |
+| Ultra | 4000 | 2048 px |
 
 Graphics also changes sphere detail, star count, resolution and atmospheres.
 Cost grows with the square of the particle count, so Ultra collisions can take
@@ -100,11 +100,11 @@ Earth masses, are absorbed without particles.
   impact (0.1 Earth masses, 45 degrees) forms a small moon after about a year of
   simulated time; a full Moon-mass satellite needs more particles than a browser
   can simulate.
-- Planets are drawn as smooth spheres until a collision begins, then as the
-  particles they were pre-built from. Particles are lit as points on one smooth
-  ball and take blended surface colours, so the change is hard to see, but at
-  low particle counts the surface still looks faceted. Simulating every
-  planet's particles all the time is not possible in a browser.
+- Every planet keeps a relaxed particle set ready in the background. Until it
+  touches something, the planet is drawn as a smooth sphere; once it does, the
+  particles are drawn with each pixel looking up the planet's own surface
+  texture, so the change is hard to see. Only planets in contact are simulated;
+  simulating every planet's particles all the time is not possible in a browser.
 - While particles exist, other bodies feel them as a single mass at their centre.
 - Remnant radii use the same mass-radius relations as new planets. Spin is capped
   at the break-up rate. Impact heat does not cool over time.

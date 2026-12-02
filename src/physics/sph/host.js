@@ -7,6 +7,16 @@ import { findClumps } from './clumps.js';
 import { MATERIALS } from './eos.js';
 import { createRandom } from '../../objects/random.js';
 
+/** Rotate a particle's offset by a quaternion [x, y, z, w]. */
+function rotate([qx, qy, qz, qw], { x, y, z }) {
+  const tx = 2 * (qy * z - qz * y), ty = 2 * (qz * x - qx * z), tz = 2 * (qx * y - qy * x);
+  return {
+    x: x + qw * tx + (qy * tz - qz * ty),
+    y: y + qw * ty + (qz * tx - qx * tz),
+    z: z + qw * tz + (qx * ty - qy * tx),
+  };
+}
+
 export class SphHost {
   constructor(now = () => performance.now()) {
     this.now = now;
@@ -54,6 +64,7 @@ export class SphHost {
         particles = t.particles.map((p) => ({ ...p, mass: p.mass * k }));
         fromTemplate++;
       } else particles = this.build(spec, count);
+      if (spec.orientation) particles = particles.map((p) => ({ ...p, ...rotate(spec.orientation, p) }));
       this.system.add(particles, { position: spec.position, velocity: spec.velocity, spin: spec.spin, source: spec.id, ids: this.nextId });
       // Appearance data for the renderer, in particle-id order.
       added.push({ source: spec.id, first: this.nextId, directions: particles.map((p) => [p.x, p.y, p.z, p.depth, p.material]) });

@@ -70,8 +70,8 @@ async function main() {
   const focus = (body) => { selected = body; rig.focus(body); };
   const inspect = (body) => { selected = body; inspector.open(body); };
   // Keep the view on the same thing while it changes between solid and particles.
-  collisions.onAppear = (added, originals) => view.particles.paint(added, originals, (b, d) => view.sample(b, d));
-  collisions.onStart = (cloud) => rig.focus(cloud);
+  collisions.onAppear = (added, originals) => view.particles.paint(added, originals, view);
+  collisions.onStart = (cloud) => { if (rig.target && rig.target.id !== cloud.id && collisions.originals.has(rig.target.id)) rig.focus(cloud, { zoom: false }); };
   collisions.onFinish = (remnants, cloud) => {
     if (rig.target !== cloud) return;
     if (remnants.length) { selected = remnants[0]; rig.focus(remnants[0], { zoom: false }); }
@@ -172,7 +172,6 @@ async function main() {
       rig.home(250);
     },
   });
-  $('collision-finish').addEventListener('click', () => collisions.finishNow());
 
   store.subscribe((event, body) => {
     if (event !== 'remove') return;
@@ -225,11 +224,6 @@ async function main() {
       uiTimer = 0;
       toolbar.update();
       inspector.update();
-      const { cloud, snapshot } = collisions;
-      $('collision').hidden = !cloud;
-      if (cloud) {
-        $('collision-text').textContent = `Collision · ${snapshot.count} particles · ${duration(collisions.elapsed)} elapsed${simulation.running ? '' : ' · paused'}`;
-      }
     }
     renderer.render(view.scene, rig.camera);
   });
