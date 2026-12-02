@@ -227,3 +227,29 @@ test('tree gravity agrees with direct summation', () => {
   }
   assert.ok(worst / mean < 0.03, `worst error ${worst / mean}`);
 });
+
+test('a debris ring around a planet clumps into a moon and conserves mass', () => {
+  const store = new BodyStore();
+  const earth = createBody('medium', 3);
+  earth.mass = EARTH_MASS; earth.radius = 6.4e6;
+  store.add(earth);
+  const sim = new Simulation(store, PHYSICS_PRESETS.standard);
+  const debris = new DebrisField();
+  sim.debris = debris;
+  const moons = [];
+  debris.onPromote = (p) => moons.push(p);
+  const r = 6 * earth.radius, v = Math.sqrt((G * EARTH_MASS) / r);
+  const pieces = [];
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * 2 * Math.PI + 0.05 * Math.sin(7 * i);
+    const rr = r * (1 + 0.03 * Math.sin(5 * i));
+    pieces.push({ mass: 1.2e21, material: 0, position: [rr * Math.cos(a), rr * Math.sin(a), 0], velocity: [-v * Math.sin(a), v * Math.cos(a), 0] });
+  }
+  debris.add(pieces);
+  const before = 24 * 1.2e21 + EARTH_MASS;
+  sim.running = true;
+  for (let d = 0; d < 400; d++) sim.advance(86400);
+  const after = earth.mass + debris.mass + moons.reduce((s, m) => s + m.mass, 0) + debris.lost;
+  assert.ok(Math.abs(after - before) / before < 1e-9);
+  assert.ok(debris.merged > 0, 'pieces never merged');
+});

@@ -6,6 +6,8 @@ import { TrailRecorder } from './objects/trailRecorder.js';
 import { Simulation } from './physics/simulation.js';
 import { CollisionSystem, setupImpact } from './physics/collisions.js';
 import { DebrisField } from './physics/debris.js';
+import { updateTemperatures } from './physics/thermal.js';
+import { createMoon } from './objects/remnants.js';
 import { createRenderer } from './render/renderer.js';
 import { CameraRig } from './render/cameraRig.js';
 import { SceneView } from './render/sceneView.js';
@@ -48,7 +50,16 @@ async function main() {
     trails.record();
     return collisions.detect();
   };
-  simulation.onAdvance = (seconds) => debris.advance(seconds, store.bodies);
+  simulation.debris = debris;
+  simulation.budgetMs = 14;
+  let moons = 0;
+  debris.onPromote = (piece) => {
+    const parent = store.bodies.reduce((a, b) => (b.type === 'star' || b.mass < a.mass ? a : b), store.bodies[0]);
+    const moon = createMoon(piece, parent, moons++);
+    updateTemperatures([moon]);
+    store.add(moon);
+    notices.show(`${moon.name} accreted from the debris disk.`);
+  };
 
   const canvas = renderer.domElement;
   const rig = new CameraRig(canvas, canvas.clientWidth / canvas.clientHeight);

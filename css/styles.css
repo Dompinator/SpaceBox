@@ -75,6 +75,7 @@ dd { margin: 0; white-space: pre-line; font-variant-numeric: tabular-nums; overf
 .label-medium { --tone: #7cc0ff; }
 .label-gas { --tone: #e3cb94; }
 .label-fragment { --tone: #b4a9a2; }
+.label-moon { --tone: #c9c3ba; }
 .label .dot { position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: var(--tone); }
 .label button { position: absolute; background: none; border: 0; padding: 0 3px; color: var(--tone); font-size: 11px; white-space: nowrap; pointer-events: auto; text-shadow: 0 0 4px #000, 0 0 2px #000; }
 .label.selected button { text-decoration: underline; font-weight: 700; }

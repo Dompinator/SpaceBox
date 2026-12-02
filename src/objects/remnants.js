@@ -117,3 +117,29 @@ export function createRemnants(clumps, originals) {
     });
   });
 }
+
+/** A lump of debris that grew to moon size becomes an ordinary body. */
+export function createMoon(piece, parent, index = 0) {
+  const iron = piece.material === IRON ? 0.6 : 0.2;
+  const earths = piece.mass / EARTH_MASS;
+  const radius = rockyRadius(earths, iron, 0);
+  const spinRate = 2e-5;
+  return baseBody({
+    name: `${(parent?.name ?? 'Debris').slice(0, 26)} moon ${index + 1}`,
+    type: 'moon',
+    seed: ((parent?.seed ?? 1) + 104729 * (index + 1)) >>> 0,
+    mass: piece.mass,
+    radius,
+    composition: [['Silicate rock', 1 - iron], ['Iron-nickel core', iron]],
+    position: [...piece.position],
+    velocity: [...piece.velocity],
+    albedo: 0.12,
+    impactHeat: 800,
+    waterFraction: 0,
+    inertiaFactor: 0.33,
+    spinRate,
+    rotationPeriod: (2 * Math.PI) / spinRate,
+    spinAxis: [0, 1, 0],
+    axialTilt: 0,
+  });
+}

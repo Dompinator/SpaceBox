@@ -16,6 +16,8 @@ export class Simulation {
     this.attractors = [];    // extra masses, see gravity.js
     this.onStep = null;      // called after every substep; return true to stop
     this.onAdvance = null;   // called with the time covered by each advance
+    this.debris = null;      // DebrisField stepped together with the bodies
+    this.budgetMs = Infinity; // wall-clock limit for one advance while debris is active
     this.refresh();
   }
 
@@ -46,13 +48,17 @@ export class Simulation {
   advance(seconds) {
     const bodies = this.store.bodies;
     let remaining = seconds;
+    const start = this.debris?.items.length ? performance.now() : null;
     for (let n = 0; n < this.preset.maxSubstepsPerFrame && remaining > 0; n++) {
       // With nothing able to move there is no step limit; time simply passes.
-      const dt = Math.min(remaining, stableTimeStep(bodies, this.preset.eta));
+      let dt = Math.min(remaining, stableTimeStep(bodies, this.preset.eta));
+      if (this.debris?.items.length) dt = Math.min(dt, this.debris.timeStep(bodies));
       verletStep(bodies, dt, this.attractors);
+      this.debris?.step(dt, bodies);
       remaining -= dt;
       this.time += dt;
       if (this.onStep?.(dt) === true) break;
+      if (start !== null && performance.now() - start > this.budgetMs) break;
     }
     for (const b of bodies) b.rotationAngle = (b.rotationAngle + b.spinRate * (seconds - remaining)) % (2 * Math.PI);
     updateTemperatures(bodies);

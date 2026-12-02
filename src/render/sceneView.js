@@ -7,7 +7,7 @@ import { ParticleView } from './particles.js';
 import { TRAIL_LENGTH } from '../objects/trailRecorder.js';
 import { sub } from '../physics/vec3.js';
 
-const TRAIL_COLORS = { star: 0xffc36b, small: 0xc99a7a, medium: 0x6fb6ff, gas: 0xd9c08a, fragment: 0x9a8f88 };
+const TRAIL_COLORS = { star: 0xffc36b, small: 0xc99a7a, medium: 0x6fb6ff, gas: 0xd9c08a, fragment: 0x9a8f88, moon: 0xb8b2aa };
 
 export class SceneView {
   constructor(store, trails, rig) {

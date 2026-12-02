@@ -93,8 +93,15 @@ Earth masses, are absorbed without particles.
   is not, and results differ somewhat between quality levels.
 - No material strength, so solids behave as fluids.
 - Water is treated as rock; atmospheres are not simulated.
-- Debris pieces feel gravity and hit bodies, but do not attract anything or each
-  other, so debris disks do not clump into moons.
+- Debris is a small N-body disk: pieces attract each other and the bodies, and
+  stick when they touch outside a body's Roche limit. Collision radii are inflated
+  (as in Kokubo & Ida) because the sampled disk has far fewer pieces than a real
+  one. A lump over 0.002 Earth masses becomes a real Moon body. A Theia-like
+  impact (0.1 Earth masses, 45 degrees) forms a small moon after about a year of
+  simulated time; a full Moon-mass satellite needs more particles than a browser
+  can simulate.
+- Planets are drawn as smooth spheres until a collision begins, then as the
+  particles they were pre-built from. All particles are never simulated at once.
 - While particles exist, other bodies feel them as a single mass at their centre.
 - Remnant radii use the same mass-radius relations as new planets. Spin is capped
   at the break-up rate. Impact heat does not cool over time.

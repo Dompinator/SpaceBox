@@ -123,7 +123,7 @@ export const CREATORS = {
   gas:    { label: 'Add Random Gas Giant', create: createGasGiant },
 };
 
-export const TYPE_LABELS = { star: 'Star', small: 'Small rocky planet', medium: 'Medium rocky planet', gas: 'Gas giant', fragment: 'Fragment' };
+export const TYPE_LABELS = { star: 'Star', small: 'Small rocky planet', medium: 'Medium rocky planet', gas: 'Gas giant', fragment: 'Fragment', moon: 'Moon (accreted from debris)' };
 
 export function createBody(kind, seed) {
   const rng = createRandom(seed);
