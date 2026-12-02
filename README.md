@@ -101,7 +101,10 @@ Earth masses, are absorbed without particles.
   simulated time; a full Moon-mass satellite needs more particles than a browser
   can simulate.
 - Planets are drawn as smooth spheres until a collision begins, then as the
-  particles they were pre-built from. All particles are never simulated at once.
+  particles they were pre-built from. Particles are lit as points on one smooth
+  ball and take blended surface colours, so the change is hard to see, but at
+  low particle counts the surface still looks faceted. Simulating every
+  planet's particles all the time is not possible in a browser.
 - While particles exist, other bodies feel them as a single mass at their centre.
 - Remnant radii use the same mass-radius relations as new planets. Spin is capped
   at the break-up rate. Impact heat does not cool over time.

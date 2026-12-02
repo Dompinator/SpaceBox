@@ -86,7 +86,13 @@ export class SceneView {
     this.starfield.position.copy(camera.position);
     const star = this.store.bodies.find((b) => b.type === 'star');
     this.fill.visible = !star;
-    this.particles.update(collisions, debris, origin);
+    let light = null;
+    if (star) {
+      const at = collisions.cloud?.position ?? collisions.snapshot?.centre ?? [0, 0, 0];
+      const d = sub(star.position, at), len = Math.hypot(...d) || 1;
+      light = [d[0] / len, d[1] / len, d[2] / len];
+    }
+    this.particles.update(collisions, debris, origin, light);
     for (const [body, entry] of this.views) {
       entry.view.update(origin, camera, star);
       const trail = this.trails.trails.get(body);
