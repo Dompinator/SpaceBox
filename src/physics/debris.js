@@ -115,6 +115,7 @@ export class DebrisField {
       const d = items[i];
       let hit = null;
       for (const b of bodies) {
+        if (b.type === 'cloud') continue;
         if (Math.hypot(d.position[0] - b.position[0], d.position[1] - b.position[1], d.position[2] - b.position[2]) < b.radius) { hit = b; break; }
       }
       if (hit) {
@@ -134,7 +135,7 @@ export class DebrisField {
     // Heavy bodies whose Roche limit pieces cannot accrete inside.
     const roche = [];
     for (const b of bodies) {
-      if (b.mass < 100 * MOON_MASS) continue;
+      if (b.type === 'cloud' || b.mass < 100 * MOON_MASS) continue;
       const density = (3 * b.mass) / (4 * Math.PI * b.radius ** 3);
       roche.push({ b, limit: 2.44 * b.radius * Math.cbrt(density / DENSITY) });
     }

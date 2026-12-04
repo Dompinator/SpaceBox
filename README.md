@@ -100,6 +100,16 @@ Earth masses, are absorbed without particles.
   impact (0.1 Earth masses, 45 degrees) forms a small moon after about a year of
   simulated time; a full Moon-mass satellite needs more particles than a browser
   can simulate.
+- Time never slows for a collision. The world keeps its chosen speed and the
+  colliding bodies move as one mass under gravity, while the particles inside
+  are computed as fast as the worker can manage and never run ahead of the
+  world's clock, so a heavy collision plays out in slow motion rather than
+  stopping everything. Outside gravity on the particles inside the cloud
+  (tides) is ignored while it runs.
+- Add menu: random planets, plus named Stars (Sun, Arcturus, Proxima Centauri,
+  Sirius, Betelgeuse, Stephenson 2-18; the last two have uncertain masses),
+  Asteroids (Apophis, 20 m to 300 km) and Moons (Europa, Titan, Ganymede, Moon).
+  Stars that touch merge into one body.
 - Every planet keeps a relaxed particle set ready in the background. Until it
   touches something, the planet is drawn as a smooth sphere; once it does, the
   particles are drawn with each pixel looking up the planet's own surface

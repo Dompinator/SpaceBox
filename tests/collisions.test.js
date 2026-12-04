@@ -253,3 +253,33 @@ test('a debris ring around a planet clumps into a moon and conserves mass', () =
   assert.ok(Math.abs(after - before) / before < 1e-9);
   assert.ok(debris.merged > 0, 'pieces never merged');
 });
+
+test('world time keeps its normal speed while a collision is computed', () => {
+  const { store, sim, collisions, frame } = world();
+  const a = store.add(createBody('medium', 1));
+  const b = store.add(createBody('small', 2));
+  a.position = [0, 0, 0]; a.velocity = [0, 0, 0];
+  b.position = [1e9, 0, 0];
+  setupImpact(b, a, 1.2, 20);
+  sim.rate = 60;
+  let cloudFrames = 0;
+  for (let i = 0; i < 4000 && !(cloudFrames > 20); i++) {
+    const before = sim.time;
+    frame();
+    if (collisions.cloud) {
+      cloudFrames++;
+      assert.ok(Math.abs(sim.time - before - 0.05 * sim.rate) < 1e-6 * sim.rate, 'time did not advance at the chosen rate');
+    }
+  }
+  assert.ok(cloudFrames > 20, 'no collision started');
+});
+
+test('every named preset can be created', async () => {
+  const { CREATORS } = await import('../src/objects/bodyFactory.js');
+  for (const kind of Object.keys(CREATORS)) {
+    const body = createBody(kind, 5);
+    assert.ok(body.name && body.mass > 0 && body.radius > 0 && body.spinRate > 0, kind);
+  }
+  assert.equal(createBody('star-sirius', 1).name, 'Sirius');
+  assert.ok(createBody('star-betelgeuse', 1).luminosity > 2e31 && createBody('star-betelgeuse', 1).luminosity < 6e31);
+});

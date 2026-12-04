@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { color, normalView, positionViewDirection, positionLocal, uniform, float } from 'three/tsl';
 import { METERS_PER_UNIT } from '../config/constants.js';
 import { GRAPHICS } from '../config/settings.js';
-import { createSurfaceTexture, createGlowTexture } from './textures.js';
+import { createSurfaceTexture, createGlowTexture, blackbody } from './textures.js';
 import { setLight } from './particleMaterial.js';
 
 const spheres = new Map();
@@ -56,9 +56,11 @@ export class BodyView {
 
     if (body.type === 'star') {
       // decay 0: no inverse-square dimming, so distant worlds remain visible.
-      this.light = new THREE.PointLight(0xfff2e0, 2.6, 0, 0);
+      const tint = new THREE.Color(...blackbody(body.temperature));
+      tint.lerp(new THREE.Color(1, 1, 1), 0.35);
+      this.light = new THREE.PointLight(tint, 2.6, 0, 0);
       glowTexture ??= createGlowTexture();
-      this.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture, blending: THREE.AdditiveBlending, depthWrite: false }));
+      this.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture, color: tint, blending: THREE.AdditiveBlending, depthWrite: false }));
       this.group.add(this.light, this.glow);
     } else if (body.hasAtmosphere && GRAPHICS.atmospheres) {
       this.sunDirection = this.sun;

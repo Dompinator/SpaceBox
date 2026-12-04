@@ -47,6 +47,7 @@ export class ParticleView {
     this.dummy = new THREE.Object3D();
     this.color = new THREE.Color();
     this.shown = null;
+    this.warmUp();
   }
 
   dispose() {
@@ -57,6 +58,40 @@ export class ParticleView {
       mesh.dispose();
     }
     this.geometry.dispose();
+  }
+
+  groupMaterial(map, centre, start, centroid, radius) {
+    const material = new THREE.MeshBasicNodeMaterial();
+    const normal = positionLocal.sub(centroid).normalize();
+    const light = normal.dot(this.sun).max(0).mul(0.85).add(this.ambient);
+    if (map) {
+      // positionLocal is this pixel's place in the mesh; subtracting the particle's
+      // centre leaves the offset inside the particle, which carries over to the texture.
+      const direction = instancedBufferAttribute(start).add(positionLocal.sub(instancedBufferAttribute(centre)).div(radius)).normalize();
+      const u = fract(atan(direction.z, direction.x.negate()).div(2 * Math.PI).add(1));
+      const v = acos(direction.y.clamp(-1, 1)).div(Math.PI);
+      material.colorNode = texture(map, vec2(u, float(1).sub(v))).level(0).rgb.mul(light);
+    } else material.colorNode = vec3(0.55).mul(light);
+    return material;
+  }
+
+  /**
+   * Shaders compile the first time something is drawn, which would stall the
+   * frame a collision starts. Draw one invisible instance of each kind up front.
+   */
+  warmUp() {
+    const flat = new THREE.Matrix4().makeScale(0, 0, 0);
+    const map = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1);
+    map.needsUpdate = true;
+    const one = (a) => new THREE.InstancedBufferAttribute(new Float32Array(3), 3);
+    const material = this.groupMaterial(map, one(), one(), uniform(new THREE.Vector3()), float(1));
+    const mesh = new THREE.InstancedMesh(this.geometry, material, 1);
+    mesh.setMatrixAt(0, flat);
+    mesh.frustumCulled = false;
+    this.scene.add(mesh);
+    this.warm = [mesh];
+    for (const m of [this.hot, this.debris]) { m.setMatrixAt(0, flat); m.setColorAt(0, this.color); m.count = 1; m.visible = true; this.warm.push(m); }
+    this.warmFrames = 3;
   }
 
   clearGroups() {
@@ -75,8 +110,9 @@ export class ParticleView {
       const start = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
       const centroid = uniform(new THREE.Vector3());
       const radius = float(body ? body.radius / METERS_PER_UNIT : 1);
+      const toLocal = body ? view.localizer(body) : (d) => d;
       group.directions.forEach(([x, y, z, depth, material], k) => {
-        const local = body ? view.localDirection(body, [x, y, z]) : [x, y, z];
+        const local = toLocal([x, y, z]);
         const r = Math.hypot(...local) || 1;
         // Position in body radii, in the frame the texture is laid out in.
         const scale = (body ? depth : 1) / r;
@@ -84,17 +120,7 @@ export class ParticleView {
         this.groupOf[group.first + k] = g;
         this.colors[group.first + k] = BASE[material === GAS ? GAS : material === IRON ? IRON : 0];
       });
-      const material = new THREE.MeshBasicNodeMaterial();
-      const normal = positionLocal.sub(centroid).normalize();
-      const light = normal.dot(this.sun).max(0).mul(0.85).add(this.ambient);
-      if (map) {
-        // positionLocal is this pixel's place in the mesh; subtracting the particle's
-        // centre leaves the offset inside the particle, which carries over to the texture.
-        const direction = instancedBufferAttribute(start).add(positionLocal.sub(instancedBufferAttribute(centre)).div(radius)).normalize();
-        const u = fract(atan(direction.z, direction.x.negate()).div(2 * Math.PI).add(1));
-        const v = acos(direction.y.clamp(-1, 1)).div(Math.PI);
-        material.colorNode = texture(map, vec2(u, float(1).sub(v))).level(0).rgb.mul(light);
-      } else material.colorNode = vec3(0.55).mul(light);
+      const material = this.groupMaterial(map, centre, start, centroid, radius);
       const mesh = new THREE.InstancedMesh(this.geometry, material, n);
       mesh.frustumCulled = false;
       mesh.count = 0;
@@ -123,6 +149,11 @@ export class ParticleView {
   /** `light` is the world direction towards the star, or null. */
   update(collisions, debris, origin, light = null) {
     setLight(this.sun, this.ambient, light);
+    if (this.warmFrames > 0) {
+      if (--this.warmFrames > 0) return;
+      this.warm[0].removeFromParent(); this.warm[0].material.dispose(); this.warm[0].dispose();
+      for (const m of this.warm.slice(1)) { m.count = 0; m.visible = false; }
+    }
     const s = collisions.snapshot;
     if (!s && this.groups.length) this.clearGroups();
     // Particle positions only change when the worker replies.

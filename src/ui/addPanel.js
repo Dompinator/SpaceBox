@@ -28,11 +28,19 @@ export class AddPanel {
 
     const types = $('#types');
     this.buttons = new Map();
-    for (const [kind, { label }] of Object.entries(CREATORS)) {
+    let group = null;
+    for (const [kind, { label, group: heading }] of Object.entries(CREATORS)) {
+      if (heading !== group) {
+        group = heading;
+        const title = document.createElement('div');
+        title.className = 'type-group';
+        title.textContent = heading;
+        types.append(title);
+      }
       const button = document.createElement('button');
       button.type = 'button';
       button.className = `type type-${kind}`;
-      button.textContent = label;
+      button.textContent = heading === 'Planets' ? `Add ${label}` : label;
       button.addEventListener('click', () => onCreate(kind));
       types.append(button);
       this.buttons.set(kind, button);

@@ -105,7 +105,10 @@ export class CollisionSystem {
     this.elapsed = 0;
     this.nextCheck = MIN_DURATION;
     this.finishRequested = false;
+    this.frame = null;        // centre of the particles in the calculation's own coordinates
+    this.startTime = 0;
     this.simulation.attractors = [];
+    this.simulation.extra = [];
   }
 
   // Every planet keeps a relaxed set of particles ready, built in the background,
@@ -216,27 +219,22 @@ export class CollisionSystem {
     this.onMessage?.(`${small.name} hit ${big.name} and was absorbed.`);
   }
 
-  /** Call once per frame. Returns true while collisions control simulated time. */
-  update(realSeconds) {
-    if (!this.active) return false;
-    const sim = this.simulation;
-    sim.limited = false;
-    if (!sim.running) { sim.achievedRate = 0; this.wanted = 0; return true; }
-    this.clock = (this.clock ?? 0) + realSeconds;
-    if (this.busy) { this.wanted = Math.min(CHUNK, this.wanted + realSeconds * sim.rate); return true; }
+  /**
+   * Call once per frame. The world never waits for the particles: time runs at
+   * the chosen speed, the cloud moves as one mass under gravity, and the
+   * particles inside it are computed as fast as the worker can manage, never
+   * ahead of the world's clock.
+   */
+  update() {
+    if (!this.active || this.busy || !this.simulation.running) return false;
     if (this.queue.size > 0) this.sendBodies();
     else if (this.finishRequested) this.send({ type: 'finish' });
     else {
-      this.wanted = Math.min(CHUNK, this.wanted + realSeconds * sim.rate);
-      if (this.wanted < Math.min(5, sim.rate)) return true;
-      const externals = this.store.bodies.map((b) => ({
-        id: b.id, mass: b.mass, radius: b.radius, absorbs: b.type === 'star',
-        position: [...b.position], velocity: b.fixed ? [0, 0, 0] : [...b.velocity],
-      }));
-      this.send({ type: 'step', courant: sim.preset.courant, seconds: this.wanted, budget: 60, externals, checkSettled: this.elapsed >= this.nextCheck });
-      this.wanted = 0;
+      const allowed = this.simulation.time - this.startTime - this.elapsed;
+      if (allowed < 5) return false;
+      this.send({ type: 'step', courant: this.simulation.preset.courant, seconds: Math.min(CHUNK, allowed), budget: 30, externals: [], checkSettled: this.elapsed >= this.nextCheck });
     }
-    return true;
+    return false;
   }
 
   finishNow() {
@@ -262,7 +260,16 @@ export class CollisionSystem {
     this.queue.clear();
     if (bodies.length === 0) return;
     const { courant } = this.simulation.preset;
-    this.send({ type: 'add', bodies: bodies.map((b) => ({ ...particleSpec(b), template: b.template })), target: this.particleTarget, courant });
+    // Joining an existing cloud: express the newcomer in the calculation's coordinates.
+    const into = (b) => {
+      const spec = { ...particleSpec(b), template: b.template };
+      if (this.cloud && this.frame) {
+        spec.position = add(this.frame.position, sub(b.position, this.cloud.position));
+        spec.velocity = add(this.frame.velocity, sub(spec.velocity, this.cloud.velocity));
+      }
+      return spec;
+    };
+    this.send({ type: 'add', bodies: bodies.map(into), target: this.particleTarget, courant });
   }
 
   receive(data) {
@@ -281,27 +288,31 @@ export class CollisionSystem {
 
   setSnapshot(data) {
     this.snapshot = data;
+    this.frame = { position: [...data.centre.position], velocity: [...data.centre.velocity] };
     let reach = 0;
     for (let i = 0; i < data.count; i++) reach = Math.max(reach, Math.hypot(data.positions[3 * i], data.positions[3 * i + 1], data.positions[3 * i + 2]));
     this.reach = reach;
-    Object.assign(this.cloud, {
-      mass: data.centre.mass,
-      position: [...data.centre.position],
-      velocity: [...data.centre.velocity],
-      radius: Math.max(data.extent, 1e5),
-    });
+    Object.assign(this.cloud, { mass: data.centre.mass, radius: Math.max(data.extent, 1e5) });
   }
 
   added(data) {
     const first = this.cloud === null;
-    this.cloud ??= { id: 'cloud', name: 'Collision', type: 'cloud', position: [0, 0, 0], radius: 1, mass: 0, velocity: [0, 0, 0] };
-    const bodies = this.sending;
-    for (const b of bodies) this.originals.set(b.id, b);
+    this.cloud ??= { id: 'cloud', name: 'Collision', type: 'cloud', position: [0, 0, 0], velocity: [0, 0, 0], acceleration: [0, 0, 0], fixed: false, radius: 1, mass: 0 };
+    const bodies = this.sending.filter((b) => this.store.bodies.includes(b));
+    // The cloud is one mass moving under gravity: merge in what has just joined it.
+    let mass = this.cloud.mass, position = scale(this.cloud.position, mass), velocity = scale(this.cloud.velocity, mass);
+    for (const b of bodies) {
+      mass += b.mass;
+      position = add(position, scale(b.position, b.mass));
+      velocity = add(velocity, scale(b.fixed ? [0, 0, 0] : b.velocity, b.mass));
+      this.originals.set(b.id, b);
+    }
+    Object.assign(this.cloud, { position: scale(position, 1 / mass), velocity: scale(velocity, 1 / mass) });
     this.setSnapshot(data);
     this.onAppear?.(data.added, this.originals);
-    if (first) this.onStart?.(this.cloud, bodies);
+    if (first) { this.startTime = this.simulation.time; this.onStart?.(this.cloud, bodies); }
     for (const b of bodies) this.store.remove(b);
-    this.simulation.attractors = [this.cloud];
+    this.simulation.extra = [this.cloud];
     this.simulation.refresh();
     this.nextCheck = this.elapsed + this.minimumDuration();
     this.deadline = this.elapsed + 3 * this.minimumDuration();
@@ -316,33 +327,26 @@ export class CollisionSystem {
 
   stepped(data) {
     this.setSnapshot(data);
-    for (const hit of data.absorbed) {
-      const body = this.store.bodies.find((b) => b.id === hit.target);
-      if (!body) continue;
-      const total = body.mass + hit.mass;
-      if (!body.fixed) body.velocity = body.velocity.map((v, k) => (v * body.mass + hit.momentum[k]) / total);
-      body.mass = total;
-    }
     this.elapsed += data.advanced;
-    // Bring the solid bodies up to the same moment.
-    this.driving = true;
-    this.simulation.advance(data.advanced);
-    this.driving = false;
-    const now = this.clock ?? 0;
-    const span = now - (this.lastClock ?? 0);
-    if (span > 0) this.simulation.achievedRate = data.advanced / span;
-    this.simulation.limited = true;
-    this.lastClock = now;
     if (data.count === 0 || data.settled === true || this.elapsed >= this.deadline) this.finishRequested = true;
     else if (data.settled === false) this.nextCheck = this.elapsed + 3600;
   }
 
   finished(data) {
-    const remnants = data.clumps.length ? createRemnants(data.clumps, this.originals) : [];
+    // Back from the calculation's coordinates to the world.
     const cloud = this.cloud;
+    const frame = this.frame;
+    const place = (item) => {
+      item.position = add(cloud.position, sub(item.position, frame.position));
+      item.velocity = add(cloud.velocity, sub(item.velocity, frame.velocity));
+    };
+    data.clumps.forEach(place);
+    data.debris.forEach(place);
+    const remnants = data.clumps.length ? createRemnants(data.clumps, this.originals) : [];
     this.cloud = null;
     this.snapshot = null;
-    this.simulation.attractors = [];
+    this.frame = null;
+    this.simulation.extra = [];
     this.finishRequested = false;
     this.elapsed = 0;
     this.originals = new Map();

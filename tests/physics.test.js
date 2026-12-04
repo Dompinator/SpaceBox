@@ -37,7 +37,7 @@ test('random bodies are physically consistent', () => {
     medium: { mass: [0.7, 1.6], density: [4000, 7000] },
     gas: { mass: [55, 950], density: [350, 4500] },
   };
-  for (const kind of Object.keys(CREATORS)) {
+  for (const kind of Object.keys(limits)) {
     for (let seed = 1; seed <= 500; seed++) {
       const b = createBody(kind, seed);
       const m = b.mass / EARTH_MASS;

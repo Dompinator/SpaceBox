@@ -14,6 +14,7 @@ export class Simulation {
     this.achievedRate = 0;
     this.limited = false;
     this.attractors = [];    // extra masses, see gravity.js
+    this.extra = [];         // bodies that move under gravity but are not in the store (the collision cloud)
     this.onStep = null;      // called after every substep; return true to stop
     this.onAdvance = null;   // called with the time covered by each advance
     this.debris = null;      // DebrisField stepped together with the bodies
@@ -23,14 +24,18 @@ export class Simulation {
 
   /** Recompute derived state after bodies are added, removed or edited. */
   refresh() {
-    computeAccelerations(this.store.bodies, this.attractors);
+    computeAccelerations(this.bodies(), this.attractors);
     updateTemperatures(this.store.bodies);
   }
+
+  /** Everything that moves under gravity. */
+  bodies() { return this.extra.length ? [...this.store.bodies, ...this.extra] : this.store.bodies; }
 
   reset() {
     this.time = 0;
     this.running = false;
     this.attractors = [];
+    this.extra = [];
     this.refresh();
   }
 
@@ -46,7 +51,7 @@ export class Simulation {
 
   /** Advance up to `seconds` of simulated time. Returns the time advanced. */
   advance(seconds) {
-    const bodies = this.store.bodies;
+    const bodies = this.bodies();
     let remaining = seconds;
     const start = this.debris?.items.length ? performance.now() : null;
     for (let n = 0; n < this.preset.maxSubstepsPerFrame && remaining > 0; n++) {
@@ -60,8 +65,8 @@ export class Simulation {
       if (this.onStep?.(dt) === true) break;
       if (start !== null && performance.now() - start > this.budgetMs) break;
     }
-    for (const b of bodies) b.rotationAngle = (b.rotationAngle + b.spinRate * (seconds - remaining)) % (2 * Math.PI);
-    updateTemperatures(bodies);
+    for (const b of this.store.bodies) b.rotationAngle = (b.rotationAngle + b.spinRate * (seconds - remaining)) % (2 * Math.PI);
+    updateTemperatures(this.store.bodies);
     this.onAdvance?.(seconds - remaining);
     return seconds - remaining;
   }

@@ -7,7 +7,7 @@ import { ParticleView } from './particles.js';
 import { TRAIL_LENGTH } from '../objects/trailRecorder.js';
 import { sub } from '../physics/vec3.js';
 
-const TRAIL_COLORS = { star: 0xffc36b, small: 0xc99a7a, medium: 0x6fb6ff, gas: 0xd9c08a, fragment: 0x9a8f88, moon: 0xb8b2aa };
+const TRAIL_COLORS = { star: 0xffc36b, small: 0xc99a7a, medium: 0x6fb6ff, gas: 0xd9c08a, fragment: 0x9a8f88, moon: 0xb8b2aa, asteroid: 0x8d867e };
 
 export class SceneView {
   constructor(store, trails, rig) {
@@ -77,13 +77,14 @@ export class SceneView {
 
   textureOf(body) { return this.views.get(body)?.view.mesh.material.map ?? null; }
 
-  /** A world-space direction expressed in the body's own (texture) frame. */
-  localDirection(body, direction) {
+  /** Returns a function that turns world directions into the body's own (texture) frame. */
+  localizer(body) {
     const view = this.views.get(body)?.view;
-    if (!view) return direction;
+    if (!view) return (d) => d;
     view.group.updateMatrixWorld(true);
-    const v = new THREE.Vector3(...direction).applyQuaternion(view.mesh.getWorldQuaternion(new THREE.Quaternion()).invert());
-    return [v.x, v.y, v.z];
+    const inverse = view.mesh.getWorldQuaternion(new THREE.Quaternion()).invert();
+    const v = new THREE.Vector3();
+    return (d) => { v.set(d[0], d[1], d[2]).applyQuaternion(inverse); return [v.x, v.y, v.z]; };
   }
 
   update(collisions, debris) {

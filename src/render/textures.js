@@ -119,19 +119,32 @@ function gasTexture(body, rng, { fbm }) {
   });
 }
 
-function starTexture({ fbm }) {
+/** Approximate colour of a glowing body at `kelvin`, as 0..1 RGB. */
+export function blackbody(kelvin) {
+  const t = Math.min(40000, Math.max(1000, kelvin)) / 100;
+  const r = t <= 66 ? 255 : 329.7 * (t - 60) ** -0.1332;
+  const g = t <= 66 ? 99.47 * Math.log(t) - 161.1 : 288.1 * (t - 60) ** -0.0755;
+  const b = t >= 66 ? 255 : t <= 19 ? 0 : 138.5 * Math.log(t - 10) - 305;
+  const clamp = (v) => Math.min(255, Math.max(0, v)) / 255;
+  return [clamp(r), clamp(g), clamp(b)];
+}
+
+function starTexture({ fbm }, kelvin = 5772) {
+  // Hotter stars look whiter and bluer, cooler ones deeper orange and red.
+  const tint = blackbody(kelvin).map((v, k) => v / [1, 0.93, 0.84][k]);
   return paint(GRAPHICS.textureWidth, (x, y, z) => {
     const g = fbm(x * 28, y * 28, z * 28, 4);
     const spots = smooth(0.7, 0.78, fbm(x * 4 + 7, y * 4, z * 4, 5));
     const c = ramp([[0.3, [255, 168, 60]], [0.5, [255, 214, 130]], [0.7, [255, 244, 214]]], g);
-    return mix(c, [140, 62, 20], spots);
+    const m = mix(c, [140, 62, 20], spots);
+    return [Math.min(255, m[0] * tint[0]), Math.min(255, m[1] * tint[1]), Math.min(255, m[2] * tint[2])];
   });
 }
 
 export function createSurfaceTexture(body) {
   const rng = createRandom(body.seed + 1);
   const noise = createNoise(body.seed);
-  if (body.type === 'star') return starTexture(noise);
+  if (body.type === 'star') return starTexture(noise, body.temperature);
   if (body.type === 'gas') return gasTexture(body, rng, noise);
   return rockyTexture(body, rng, noise);
 }
